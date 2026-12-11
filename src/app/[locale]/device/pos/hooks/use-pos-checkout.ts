@@ -86,6 +86,8 @@ export interface CheckoutTotals {
   /**
    * Zu zahlen: offene Bestellungen + Warenkorb − Rabatt — der Betrag, den
    * die API bucht (Warenkorb auf den Rundungsschritt der Währung gerundet).
+   * Mit Abfrage der API (`serverQuote`) und offenen Bestellungen nur eine
+   * Schätzung aus den lokalen Daten: den Betrag nennt die Abfrage (`payableDue`).
    */
   due: number;
   /** Netto-Pfand der ungesendeten Positionen. */
@@ -104,13 +106,15 @@ export interface CheckoutTotals {
  * `getPayableTotal()` des Warenkorbs (selbst ungerundet) auf den Rundungsschritt
  * der Währung gerundet (CHF 0.05) — der Betrag, den die API bucht. Mit ihnen
  * darf ein Rabatt ohne Rundung (EUR) auch deren Positionen (ohne Pfand)
- * mindern; mit Rundung nur die neuen Positionen (`discountLimit`, `tabDue`).
+ * mindern; mit Rundung nur die neuen Positionen (`discountLimit`, `tabDue`),
+ * außer die Kasse fragt den Betrag bei der API ab (`serverQuote`).
  */
 export function checkoutTotals(
   cart: CartContents,
   chargePfand: boolean,
   sentOrders: Order[],
   currency: CurrencyDefinition,
+  serverQuote: boolean,
 ): CheckoutTotals {
   const bill = billOf(sentOrders);
   const itemsTotal = cartItemsTotal(cart.items);
@@ -118,10 +122,10 @@ export function checkoutTotals(
     ? Math.max(cartPfandTotal(cart.items) - cartPfandOffset(cart.items, cart.pfandReturns).convertedSum, 0)
     : 0;
   const requested = cart.appliedVouchers.reduce((sum, v) => sum + v.amount, 0);
-  const discount = Math.min(requested, discountLimit(itemsTotal, bill.sentDiscountable, currency));
+  const discount = Math.min(requested, discountLimit(itemsTotal, bill.sentDiscountable, currency, serverQuote));
   const hasOpen = bill.openOrderIds.length > 0;
   const due = hasOpen
-    ? tabDue({ sentOpen: bill.sentOpen, goods: itemsTotal, pfand, discount }, currency)
+    ? tabDue({ sentOpen: bill.sentOpen, goods: itemsTotal, pfand, discount }, currency, serverQuote)
     : checkoutDue({ goods: itemsTotal, pfand, discount }, currency).due;
   return {
     due,
@@ -301,7 +305,7 @@ export function usePosCheckout({
    */
   const pay = async (result: PayResult, payableDue: number): Promise<DoneInfo> => {
     const cart = useCartStore.getState();
-    const local = checkoutTotals(cart, chargePfand, sentOrders, currency);
+    const local = checkoutTotals(cart, chargePfand, sentOrders, currency, serverQuote);
     // Eine Wiederholung („Erneut speichern“, auch nach Neuladen) bucht die beim
     // Start gespeicherten Bestellungen und den gespeicherten Betrag — lokal
     // sehen sie nach einem gebuchten, aber unbeantworteten Versuch bezahlt aus

@@ -340,7 +340,7 @@ function PosApp() {
         ? t('tables.togo')
         : t('cartV2.contextCounter');
 
-  const totals = checkoutTotals(cart, chargePfand, sentOrders, currency);
+  const totals = checkoutTotals(cart, chargePfand, sentOrders, currency, serverQuote);
   // Zahlbetrag: offene Bestellungen kommen von der API (Abfrage, nur mit
   // `payment-quote`), sonst lokal.
   const payable = usePayableDue({ open: sheet === 'pay', totals, currency, serverQuote });
@@ -731,8 +731,9 @@ function PosApp() {
           card={card}
           discount={
             // Rabatt-Bons nur mit Recht „Rabatt“ (Bedienung ohne Schalter: aus).
-            // Mit Rundung (CHF) mindert ein Rabatt nur neue Positionen: ohne sie keiner.
-            may(waiter, 'discount') && (cart.items.length > 0 || discountReachesOpenOrders(currency))
+            // Mit Rundung (CHF) ohne Abfrage der API mindert ein Rabatt nur neue
+            // Positionen: ohne sie keiner.
+            may(waiter, 'discount') && (cart.items.length > 0 || discountReachesOpenOrders(currency, serverQuote))
               ? { vouchers, applied: cart.appliedVouchers, onApply: cart.applyVoucher, onRemove: cart.removeVoucher }
               : null
           }

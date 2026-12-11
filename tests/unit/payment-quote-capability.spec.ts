@@ -2,17 +2,22 @@ import { expect, test } from '@playwright/test';
 
 import {
   createAndPayFields,
+  discountLimit,
+  discountReachesOpenOrders,
   payableState,
   prepareCharge,
   quoteRequest,
+  tabDue,
 } from '@/app/[locale]/device/pos/utils/checkout-money';
 import { batchPaymentFields } from '@/app/[locale]/device/pos/utils/pay-result';
+import { billOf } from '@/app/[locale]/device/pos/utils/tables';
 import type { PayResult } from '@/app/[locale]/device/pos/components/pay-sheet';
 import { hasCapability } from '@/lib/api-capabilities';
 import { deviceApi } from '@/lib/api-client';
 import { deviceTablesApi } from '@/lib/device-tables-api';
 import { EUR_FALLBACK } from '@/lib/money/currencies';
 import type { CurrencyDefinition } from '@/lib/money/types';
+import type { Order } from '@/types/order';
 import { orderReviewVisible } from '@/utils/order-history';
 
 /*
@@ -281,6 +286,76 @@ test.describe('quote of open orders', () => {
       override: 19.8,
     });
     expect(overridden).toEqual({ due: 19.8, blocked: false, error: false });
+  });
+});
+
+test.describe('discount at the till with rounding', () => {
+  test('EUR: a discount reaches open orders with and without the quote, same cap', () => {
+    expect(discountReachesOpenOrders(EUR_FALLBACK, false)).toBe(true);
+    expect(discountReachesOpenOrders(EUR_FALLBACK, true)).toBe(true);
+    expect(discountLimit(4.33, 7.35, EUR_FALLBACK, false)).toBe(11.68);
+    expect(discountLimit(4.33, 7.35, EUR_FALLBACK, true)).toBe(11.68);
+  });
+
+  test('CHF without the quote: only the new items, capped on the step', () => {
+    expect(discountReachesOpenOrders(CHF, false)).toBe(false);
+    expect(discountLimit(4.33, 7.35, CHF, false)).toBe(4.3);
+    expect(discountLimit(0, 7.35, CHF, false)).toBe(0);
+  });
+
+  test('CHF with the quote: new items and open orders, still on the step', () => {
+    expect(discountReachesOpenOrders(CHF, true)).toBe(true);
+    expect(discountLimit(4.35, 7.35, CHF, true)).toBe(11.7);
+    expect(discountLimit(4.33, 7.35, CHF, true)).toBe(11.65);
+    expect(discountLimit(0, 7.35, CHF, true)).toBe(7.35);
+  });
+
+  test('CHF with the quote: the local amount is only the estimate until the quote answers', () => {
+    // wie vorher offen + Warenkorb − Rabatt; den Betrag nennt die Abfrage
+    expect(tabDue({ sentOpen: 7.35, goods: 4.33, pfand: 0, discount: 6 }, CHF, true)).toBe(5.68);
+    expect(tabDue({ sentOpen: 7.35, goods: 4.33, pfand: 0, discount: 2 }, CHF, false)).toBe(9.7);
+  });
+});
+
+test.describe('open orders with a discount', () => {
+  // offene Bestellung 7.35, neue Positionen 4.35, Gutschein 10.00
+  const bill = billOf([
+    {
+      id: 'o-1',
+      createdAt: '2026-12-01T12:00:00Z',
+      subtotal: 7.35,
+      total: 7.35,
+      paidAmount: 0,
+      discountAmount: 0,
+    },
+  ] as unknown as Order[]);
+  const goods = 4.35;
+  const totalsWith = (currency: CurrencyDefinition, serverQuote: boolean) => {
+    const discount = Math.min(10, discountLimit(goods, bill.sentDiscountable, currency, serverQuote));
+    return {
+      discount,
+      due: tabDue({ sentOpen: bill.sentOpen, goods, pfand: 0, discount }, currency, serverQuote),
+      request: quoteRequest({ openOrderIds: bill.openOrderIds, discount, goods, hasNewItems: true }, serverQuote),
+    };
+  };
+
+  test('CHF without the quote: the discount stops at the new items, no quote', () => {
+    expect(totalsWith(CHF, false)).toEqual({ discount: 4.35, due: 7.35, request: null });
+  });
+
+  test('CHF with the quote: the discount also reaches the open order, the rest goes into the quote', () => {
+    expect(totalsWith(CHF, true)).toEqual({
+      discount: 10,
+      due: 1.7,
+      request: { orderIds: ['o-1'], discountAmount: 5.65 },
+    });
+  });
+
+  test('EUR: discount and amount are the same with and without the quote', () => {
+    const without = totalsWith(EUR_FALLBACK, false);
+    const withQuote = totalsWith(EUR_FALLBACK, true);
+    expect(without).toEqual({ discount: 10, due: 1.7, request: null });
+    expect({ ...withQuote, request: null }).toEqual(without);
   });
 });
 

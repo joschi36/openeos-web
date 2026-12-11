@@ -41,27 +41,37 @@ export function checkoutDue(parts: DueParts, currency: StepCurrency): { due: num
 }
 
 /**
- * Darf ein Rabatt offene Bestellungen mindern? Nur ohne Rundung (Schritt
- * 0.01, z. B. EUR) — wie bisher. Mit Rundung (CHF 0.05) verteilt die API
- * einen Rabatt über alle Bestellungen und rundet jede neu; ohne Abfrage des
- * Betrags bei der API kann die Kasse das nicht sicher vorausrechnen. Dort
- * mindert ein Rabatt nur die neuen Positionen.
+ * Darf ein Rabatt offene Bestellungen mindern? Ohne Rundung (Schritt 0.01,
+ * z. B. EUR) wie bisher ja. Mit Rundung (CHF 0.05) verteilt die API einen
+ * Rabatt über alle Bestellungen und rundet jede neu: dann nur, wenn die Kasse
+ * den Betrag bei der API abfragt (`serverQuote`, Fähigkeit `payment-quote`).
+ * Ohne Abfrage kann die Kasse das nicht sicher vorausrechnen; dort mindert
+ * ein Rabatt nur die neuen Positionen.
  */
-export function discountReachesOpenOrders(currency: StepCurrency): boolean {
-  return currency.roundingStep <= 0.01;
+export function discountReachesOpenOrders(currency: StepCurrency, serverQuote = false): boolean {
+  return currency.roundingStep <= 0.01 || serverQuote;
 }
 
 /**
  * Höchster Rabatt beim Kassieren. Ohne Rundung: neue Positionen plus der
- * rabattierbare Teil der offenen Bestellungen (wie bisher). Mit Rundung: nur
- * der Warenwert der neuen Positionen, auf den Schritt abgerundet — so liegt
- * der Rabatt auf dem Schritt (sonst AMOUNT_NOT_ON_STEP) und bleibt ganz bei
- * der neuen Bestellung.
+ * rabattierbare Teil der offenen Bestellungen (wie bisher). Mit Rundung: auf
+ * den Schritt abgerundet (sonst AMOUNT_NOT_ON_STEP) — mit Abfrage der API
+ * (`serverQuote`) über neue und offene Positionen, ohne nur über den
+ * Warenwert der neuen Positionen (der Rabatt bleibt ganz bei der neuen
+ * Bestellung).
  */
-export function discountLimit(goods: number, sentDiscountable: number, currency: StepCurrency): number {
-  if (discountReachesOpenOrders(currency)) return goods + sentDiscountable;
+export function discountLimit(
+  goods: number,
+  sentDiscountable: number,
+  currency: StepCurrency,
+  serverQuote = false,
+): number {
+  if (currency.roundingStep <= 0.01) return goods + sentDiscountable;
+  const reach = discountReachesOpenOrders(currency, serverQuote)
+    ? toCents(goods) + toCents(sentDiscountable)
+    : toCents(goods);
   const stepCents = toCents(currency.roundingStep);
-  return fromCents(Math.floor(Math.max(0, toCents(goods)) / stepCents) * stepCents);
+  return fromCents(Math.floor(Math.max(0, reach) / stepCents) * stepCents);
 }
 
 /** Pfand des Warenkorbs nach Verrechnung zurückgegebener Marken (nie negativ); 0 ohne Pfand. */
@@ -94,16 +104,18 @@ export function cartDue(cart: CartContents, chargePfand: boolean, currency: Step
 
 /**
  * Zahlbetrag mit offenen Bestellungen (ohne Trinkgeld). Ohne Rundung wie
- * bisher: offen + Warenkorb − Rabatt. Mit Rundung: die offenen Bestellungen
- * liegen schon auf dem Schritt, der Rabatt (`discountLimit`) trifft nur die
- * neue Bestellung — deren Betrag rundet die API wie `checkoutDue`. So ist
- * der Betrag genau der, den die API bucht.
+ * bisher: offen + Warenkorb − Rabatt. Mit Rundung ohne Abfrage der API: die
+ * offenen Bestellungen liegen schon auf dem Schritt, der Rabatt
+ * (`discountLimit`) trifft nur die neue Bestellung — deren Betrag rundet die
+ * API wie `checkoutDue`. So ist der Betrag genau der, den die API bucht. Mit
+ * Abfrage (`serverQuote`) nur die Schätzung bis zur Antwort (`payableDue`).
  */
 export function tabDue(
   input: { sentOpen: number; goods: number; pfand: number; discount: number },
   currency: CurrencyDefinition,
+  serverQuote = false,
 ): number {
-  if (discountReachesOpenOrders(currency)) {
+  if (discountReachesOpenOrders(currency, serverQuote)) {
     return Math.max(0, Math.round((input.sentOpen + input.goods + input.pfand - input.discount) * 100) / 100);
   }
   const fresh = checkoutDue({ goods: input.goods, pfand: input.pfand, discount: input.discount }, currency).due;
