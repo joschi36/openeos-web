@@ -87,12 +87,19 @@ export function salesGrossCents(totals: Pick<CashPointClosingTotals, 'byBusiness
 
 // ── Steuerangaben ──────────────────────────────────────────────────────
 
-/** Schweizer MWST-Nummer: UID mit Zusatz MWST/TVA/IVA, nicht VAT (wie die API; Trennzeichen werden toleriert). */
-const SWISS_VAT_NUMBER = /^CHE-?(\d{3})\.?(\d{3})\.?(\d{3})(MWST|TVA|IVA)$/;
+/**
+ * Schweizer MWST-Nummer: UID mit Zusatz MWST/TVA/IVA, nicht VAT (wie die
+ * API, vat-number.ts; Trennzeichen werden toleriert). Der Zusatz ist
+ * freiwillig: viele Vereine haben die Nummer als `CHE-123.456.789`
+ * gespeichert — ohne Zusatz gilt „MWST“.
+ */
+const SWISS_VAT_NUMBER = /^CHE-?(\d{3})\.?(\d{3})\.?(\d{3})(MWST|TVA|IVA)?$/;
 
 function swissVatNumber(value: string): string | null {
   const match = SWISS_VAT_NUMBER.exec(value.replace(/\s+/g, '').toUpperCase());
-  return match ? `CHE-${match[1]}.${match[2]}.${match[3]} ${match[4]}` : null;
+  if (!match) return null;
+  const [, a, b, c, suffix = 'MWST'] = match;
+  return `CHE-${a}.${b}.${c} ${suffix}`;
 }
 
 function isSwiss(country: string | null | undefined): boolean {
@@ -102,7 +109,8 @@ function isSwiss(country: string | null | undefined): boolean {
 /**
  * USt-IdNr. ohne Leerzeichen, in Großbuchstaben (so speichert sie die API).
  * Eine gültige Schweizer MWST-Nummer (Land CH) steht in der gedruckten Form
- * `CHE-123.456.789 MWST`.
+ * `CHE-123.456.789 MWST`, auch wenn sie ohne Zusatz eingegeben wurde (wie
+ * die API sie speichert).
  */
 export function normalizeVatId(value: string, country?: string | null): string {
   if (isSwiss(country)) {
@@ -113,8 +121,8 @@ export function normalizeVatId(value: string, country?: string | null): string {
 }
 
 /**
- * USt-IdNr. nach dem Land der Organisation. Schweiz: `CHE-123.456.789 MWST`
- * (auch TVA/IVA, nicht VAT). Sonst: zwei Buchstaben Ländercode, dann 2–13
+ * USt-IdNr. nach dem Land der Organisation. Schweiz: `CHE-123.456.789` mit
+ * oder ohne Zusatz MWST/TVA/IVA (nicht VAT). Sonst: zwei Buchstaben Ländercode, dann 2–13
  * Ziffern/Zeichen (DE: 9 Ziffern).
  */
 export function isValidVatId(value: string, country?: string | null): boolean {

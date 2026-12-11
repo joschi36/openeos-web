@@ -53,6 +53,7 @@ export type MasterDataErrorKey =
   | 'stateRequired'
   | 'stateMismatch'
   | 'vatIdInvalid'
+  | 'vatIdInvalidCh'
   | 'wIdNrInvalid';
 
 /**
@@ -75,7 +76,9 @@ export function validatePurchaseMasterData(
   const vatId = normalizeVatId(values.vatId, options.country);
   if (taxNumber && german && !isWellFormedGermanTaxNumber(taxNumber))
     errors.taxNumber = 'taxNumberInvalid';
-  if (vatId && !isValidVatId(vatId, options.country)) errors.vatId = 'vatIdInvalid';
+  if (vatId && !isValidVatId(vatId, options.country)) {
+    errors.vatId = (options.country ?? '').trim().toUpperCase() === 'CH' ? 'vatIdInvalidCh' : 'vatIdInvalid';
+  }
   const wIdNr = (values.wIdNr ?? '').trim();
   if (wIdNr && !isValidWIdNr(wIdNr)) errors.wIdNr = 'wIdNrInvalid';
   if (options.withTse && german) {

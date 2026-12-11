@@ -51,7 +51,9 @@ export function TseMasterDataForm({ organizationId, missing, onSaved }: TseMaste
   const errors: Partial<Record<keyof typeof values, string>> = {};
   if (!values.taxNumber.trim()) errors.taxNumber = t('taxRequired');
   else if (!isValidTaxNumber(values.taxNumber)) errors.taxNumber = t('taxNumberInvalid');
-  if (!isValidVatId(values.vatId, organization?.country)) errors.vatId = t('vatIdInvalid');
+  if (!isValidVatId(values.vatId, organization?.country)) {
+    errors.vatId = t((organization?.country ?? '').trim().toUpperCase() === 'CH' ? 'vatIdInvalidCh' : 'vatIdInvalid');
+  }
   if (!values.street.trim()) errors.street = t('required');
   if (!values.zip.trim()) errors.zip = t('required');
   if (!values.city.trim()) errors.city = t('required');

@@ -69,7 +69,10 @@ test.describe('tax details', () => {
     expect(isValidVatId('CHE-123.456.789 IVA', 'CH')).toBe(true);
     expect(isValidVatId('che-123.456.789mwst', 'CH')).toBe(true);
     expect(isValidVatId('CHE-123.456.789 VAT', 'CH')).toBe(false);
-    expect(isValidVatId('CHE-123.456.789', 'CH')).toBe(false);
+    // Ohne Zusatz (so haben viele Vereine sie gespeichert): gültig, gilt als MWST (Befund 5).
+    expect(isValidVatId('CHE-123.456.789', 'CH')).toBe(true);
+    expect(isValidVatId('che123456789', 'CH')).toBe(true);
+    expect(isValidVatId('CHE-123.456.78', 'CH')).toBe(false);
     expect(isValidVatId('DE123456789', 'CH')).toBe(false);
     expect(isValidVatId('', 'CH')).toBe(true);
     expect(isValidVatId('CHE-123.456.789 MWST', 'DE')).toBe(false); // nur mit Schweizer Format für CH
@@ -77,6 +80,14 @@ test.describe('tax details', () => {
 
   test('normalizeVatId prints the Swiss number like the API', () => {
     expect(normalizeVatId('che123456789mwst', 'CH')).toBe('CHE-123.456.789 MWST');
+    // Ohne Zusatz speichert die API (vat-number.ts) „MWST“ dazu; TVA/IVA bleiben.
+    expect(normalizeVatId('CHE-123.456.789', 'CH')).toBe('CHE-123.456.789 MWST');
+    expect(normalizeVatId('CHE-123.456.789 TVA', 'CH')).toBe('CHE-123.456.789 TVA');
+    for (const input of ['CHE-123.456.789', 'che 123 456 789 iva', 'CHE-123.456.789 MWST']) {
+      const saved = normalizeVatId(input, 'CH');
+      expect(normalizeVatId(saved, 'CH')).toBe(saved);
+      expect(isValidVatId(saved, 'CH')).toBe(true);
+    }
     expect(normalizeVatId('CHE-123.456.789 VAT', 'CH')).toBe('CHE-123.456.789VAT');
     expect(normalizeVatId(' de 123 456 789 ', 'DE')).toBe('DE123456789');
   });
