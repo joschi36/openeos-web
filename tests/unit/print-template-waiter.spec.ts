@@ -13,10 +13,13 @@ import type { TemplateElement } from '@/types/print-template';
 const markers = { feed: (n: number) => `[Vorschub ${n}]`, cut: '[Schnitt]' };
 
 function generate(element: Partial<TemplateElement>): string {
-  return generateTemplate({
-    paperWidth: 80,
-    elements: [{ id: 'el-1', type: 'field', ...element } as TemplateElement],
-  });
+  return generateTemplate(
+    {
+      paperWidth: 80,
+      elements: [{ id: 'el-1', type: 'field', ...element } as TemplateElement],
+    },
+    EUR_FALLBACK,
+  );
 }
 
 function preview(element: Partial<TemplateElement>, currency: CurrencyDefinition = EUR_FALLBACK) {

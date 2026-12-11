@@ -25,6 +25,7 @@ import type {
   PrintTemplate,
   PrintTemplateType,
 } from '@/types/print-template';
+import { useOrgCurrency } from '@/hooks/use-org-currency';
 import { generateTemplate } from '../templates/[id]/utils/template-generator';
 import { getDefaultElements } from '../templates/[id]/utils/default-templates';
 import { ElementPalette } from '../templates/[id]/components/element-palette';
@@ -80,6 +81,7 @@ export function InlineTemplateDesigner({
   const t = useTranslations('printTemplates.designer');
   const createTemplate = useCreatePrintTemplate(organizationId);
   const updateTemplate = useUpdatePrintTemplate(organizationId);
+  const { currency } = useOrgCurrency();
 
   const [templateId, setTemplateId] = useState<string | null>(existingTemplate?.id || null);
 
@@ -175,7 +177,8 @@ export function InlineTemplateDesigner({
   const handleSave = async () => {
     setSaveState('saving');
     try {
-      const generatedTemplate = generateTemplate(design);
+      // Euro-Organisationen: genau die bisherige Vorlage; sonst waehrungsfaehig.
+      const generatedTemplate = generateTemplate(design, currency);
       const updatedDesign = { ...design, generatedTemplate };
 
       if (templateId) {

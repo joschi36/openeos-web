@@ -5,15 +5,28 @@ import { PALETTE_ITEMS } from '@/app/[locale]/(dashboard)/printers/templates/[id
 import { renderPreview } from '@/app/[locale]/(dashboard)/printers/templates/[id]/utils/preview-renderer';
 import { generateTemplate } from '@/app/[locale]/(dashboard)/printers/templates/[id]/utils/template-generator';
 import { EUR_FALLBACK } from '@/lib/money/currencies';
+import type { CurrencyDefinition } from '@/lib/money/types';
 import de from '@/messages/de.json';
 import en from '@/messages/en.json';
-import type { TemplateElement } from '@/types/print-template';
+import type { PrintTemplateDesign, PrintTemplateType, TemplateElement } from '@/types/print-template';
+
+import { generateTemplate as generateDevTemplate } from './fixtures/dev-template-generator';
+
+const CHF: CurrencyDefinition = {
+  code: 'CHF',
+  minorUnits: 2,
+  symbol: 'CHF',
+  short: 'Fr.',
+  ascii: 'CHF',
+  roundingStep: 0.05,
+  format: { decimalSeparator: '.', groupSeparator: "'", symbolFirst: true },
+};
 
 // Verbatim aus openeos-api src/modules/print-jobs/builtin-templates.ts (CURRENCY_DEFAULT).
 const CURRENCY_DEFAULT =
   "{% set currency = currency if currency is defined and currency is mapping else {'ascii':'EUR','short':'EUR','format':{'decimalSeparator':',','groupSeparator':'.','symbolFirst':False}} %}";
 
-const receipt = generateTemplate({ paperWidth: 80, elements: getDefaultElements('receipt') });
+const receipt = generateTemplate({ paperWidth: 80, elements: getDefaultElements('receipt') }, CHF);
 
 test.describe('Designer-Beleg: waehrungsfaehig (CHF)', () => {
   test('enthaelt die CURRENCY_DEFAULT-Zeile der API', () => {
@@ -53,10 +66,13 @@ test.describe('Designer-Beleg: waehrungsfaehig (CHF)', () => {
   });
 
   test('Rundung auch bei einem Beleg nur mit Summe', () => {
-    const out = generateTemplate({
-      paperWidth: 58,
-      elements: [{ id: 't', type: 'field', field: 'total' } as TemplateElement],
-    });
+    const out = generateTemplate(
+      {
+        paperWidth: 58,
+        elements: [{ id: 't', type: 'field', field: 'total' } as TemplateElement],
+      },
+      CHF,
+    );
     expect(out.indexOf('rounding_amount')).toBeLessThan(out.indexOf('"GESAMT:"'));
   });
 
@@ -105,5 +121,71 @@ test.describe('Versand-Patch der API ist fuer neue Vorlagen ein No-op', () => {
   test('withTaxLabel / withoutGuessedTaxRate: nichts zu ersetzen', () => {
     expect(receipt.match(FIXED_TAX_WORD)).toBeNull();
     expect(receipt.search(LEGACY_TAX_RATE)).toBe(-1);
+  });
+});
+
+// Euro-Organisationen bekommen genau die Vorlage, die der Designer bisher
+// erzeugt hat (Vergleich mit einer eingefrorenen Kopie des bisherigen
+// Generators). Nur andere Waehrungen bekommen den waehrungsfaehigen Beleg.
+test.describe('Designer-Beleg: Euro unveraendert', () => {
+  const TYPES: PrintTemplateType[] = ['receipt', 'kitchen_ticket', 'order_ticket'];
+  const WIDTHS: PrintTemplateDesign['paperWidth'][] = [80, 58];
+
+  test('Standardvorlagen: Zeichen fuer Zeichen wie bisher', () => {
+    for (const type of TYPES) {
+      for (const paperWidth of WIDTHS) {
+        const design = { paperWidth, elements: getDefaultElements(type) };
+        expect(generateTemplate(design, EUR_FALLBACK)).toBe(generateDevTemplate(design));
+      }
+    }
+  });
+
+  test('die MWST-Nummer fehlt in Euro-Vorlagen wie bisher', () => {
+    const design = { paperWidth: 80 as const, elements: getDefaultElements('receipt') };
+    const eur = generateTemplate(design, EUR_FALLBACK);
+    expect(eur).not.toContain('vat_number');
+    expect(eur).not.toContain('rounding_amount');
+    expect(eur).not.toContain('currency(currency.ascii)');
+    // die neue Standardvorlage ohne das Feld ergibt dieselbe Vorlage
+    const withoutVat = { ...design, elements: design.elements.filter((e) => e.field !== 'vat_number') };
+    expect(generateTemplate(withoutVat, EUR_FALLBACK)).toBe(eur);
+  });
+
+  test('jedes Palettenelement mit allen Darstellungen: wie bisher', () => {
+    const variants: Partial<TemplateElement>[] = [
+      {},
+      { bold: true },
+      { bold: false },
+      { big: true },
+      { align: 'left' },
+      { align: 'center' },
+      { align: 'right' },
+      { align: 'justify' },
+      { label: 'Eigene Beschriftung: ' },
+      { condition: 'order_number' },
+      { showPrice: false },
+      { showNotes: false, showKitchenNotes: true, showOptions: false },
+      { content: 'Danke!', char: '-', lines: 2, bold: true },
+    ];
+    let compared = 0;
+    for (const item of PALETTE_ITEMS) {
+      for (const variant of variants) {
+        for (const paperWidth of WIDTHS) {
+          const element = { id: 'el', type: item.type, ...(item.field ? { field: item.field } : {}), ...variant };
+          const design = { paperWidth, elements: [element as TemplateElement] };
+          expect(generateTemplate(design, EUR_FALLBACK), `${item.field ?? item.type} ${JSON.stringify(variant)}`).toBe(
+            generateDevTemplate(design),
+          );
+          compared++;
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(100);
+  });
+
+  test('andere Waehrungen: waehrungsfaehig', () => {
+    const design = { paperWidth: 80 as const, elements: getDefaultElements('receipt') };
+    expect(generateTemplate(design, CHF)).not.toBe(generateDevTemplate(design));
+    expect(generateTemplate(design, CHF)).toContain(CURRENCY_DEFAULT);
   });
 });
