@@ -353,8 +353,8 @@ export interface PaymentsBatchResponse {
   payments: Payment[];
   totalPaid: number;
   change: number;
-  /** `true`: schon gebucht (Wiederholung), nichts neu gebucht. */
-  replayed: boolean;
+  /** `true`: schon gebucht (Wiederholung), nichts neu gebucht. Fehlt bei einer API ohne `payment-quote`. */
+  replayed?: boolean;
 }
 
 /** Antwort von POST /device-api/order-items/deliver. */

@@ -21,6 +21,7 @@ import { EUR_FALLBACK } from '@/lib/money/currencies';
 import { isOnStep } from '@/lib/money/rounding';
 import type { CurrencyDefinition } from '@/lib/money/types';
 import type { Order } from '@/types/order';
+import type { PaymentsBatchResponse } from '@/types/table';
 import { orderReviewVisible } from '@/utils/order-history';
 
 /*
@@ -215,6 +216,14 @@ test.describe('open orders sheet: retry of a charge', () => {
       restore();
     }
     expect(bodyOf(calls[0])).toEqual({ orderIds: ['o-1', 'o-2'], paymentMethod: 'cash', amountReceived: 20 });
+  });
+});
+
+test.describe('batch payment answer', () => {
+  test('an API without the capability answers without replayed: not a replay', () => {
+    const older: PaymentsBatchResponse = { orders: [], payments: [], totalPaid: 12.35, change: 0 };
+    expect(older.replayed).toBeUndefined();
+    expect(older.replayed === true).toBe(false);
   });
 });
 
