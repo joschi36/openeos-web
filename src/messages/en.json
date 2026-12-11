@@ -4568,6 +4568,7 @@
       "refunded": "Refunded"
     },
     "filters": {
+      "reviewRequired": "Needs review",
       "allStatuses": "All statuses",
       "allPayments": "All payments",
       "allChannels": "All channels",
@@ -4575,8 +4576,7 @@
       "searchPlaceholder": "Number, table or product",
       "dateFrom": "From (date)",
       "dateTo": "To (date)",
-      "event": "Event",
-      "reviewRequired": "Needs review"
+      "event": "Event"
     },
     "columns": {
       "orderNumber": "Order",

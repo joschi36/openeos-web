@@ -4556,6 +4556,7 @@
       "refunded": "Erstattet"
     },
     "filters": {
+      "reviewRequired": "Zu prüfen",
       "allStatuses": "Alle Status",
       "allPayments": "Alle Zahlungen",
       "allChannels": "Alle Kanäle",
@@ -4563,8 +4564,7 @@
       "searchPlaceholder": "Nummer, Tisch oder Produkt",
       "dateFrom": "Von (Datum)",
       "dateTo": "Bis (Datum)",
-      "event": "Veranstaltung",
-      "reviewRequired": "Zu prüfen"
+      "event": "Veranstaltung"
     },
     "columns": {
       "orderNumber": "Bestellung",
