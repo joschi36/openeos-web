@@ -8,7 +8,8 @@ import { usePfandTypes } from '@/hooks/use-pfand-types';
 import { useOrganization } from '@/hooks/use-organizations';
 import { ListLoading, ListError, ListEmpty } from '@/components/shared/list-states';
 import { AdminTable, CellMain, CellNone, ListAction, ListCount, ListHead } from '@/components/shared/admin-table';
-import { pfandSendsVatRate } from '@/lib/tax-rate-options';
+import { pfandListShowsVatRate } from '@/lib/tax-rate-options';
+import { useOrgCapability } from '@/hooks/use-api-capability';
 import type { PfandType } from '@/types/pfand';
 
 interface PfandListProps {
@@ -27,8 +28,10 @@ export function PfandList({ organizationId, onCreateClick, onSettingsClick, onEd
   // Ohne Umsatzsteuer (Kleinunternehmer) wirkt der Satz nicht: „–“.
   const { data: organization } = useOrganization(organizationId);
   const vatExempt = organization?.settings?.vatExempt !== false;
-  // Schweiz: Pfand trägt keine Umsatzsteuer, die Spalte entfällt.
-  const showVatRate = pfandSendsVatRate(organization?.country);
+  // Schweiz: Pfand trägt keine Umsatzsteuer, die Spalte entfällt (mit der
+  // Fähigkeit `tax-rates`; eine ältere API führt den Satz wie bisher).
+  const taxRatesCapable = useOrgCapability('tax-rates');
+  const showVatRate = pfandListShowsVatRate(taxRatesCapable, organization?.country);
 
   if (isLoading) {
     return <ListLoading />;
@@ -77,8 +80,8 @@ export function PfandList({ organizationId, onCreateClick, onSettingsClick, onEd
       num: true,
       // Ohne Umsatzsteuer steht dort nur „–“: auf dem Telefon weglassen.
       mobile: vatExempt ? 'hidden' : 'meta',
-      cell: (type) =>
-        vatExempt || type.vatRate == null ? <CellNone /> : `${formatNumber(Number(type.vatRate))} %`,
+      // Ohne gespeicherten Satz wie bisher 19 % — so rechnet auch die Kasse (pfandRate im Warenkorb).
+      cell: (type) => (vatExempt ? <CellNone /> : `${formatNumber(Number(type.vatRate ?? 19))} %`),
     },
     {
       id: 'status',

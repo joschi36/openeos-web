@@ -27,6 +27,14 @@ export function pfandSendsVatRate(country: string | null | undefined): boolean {
   return (country ?? '').toUpperCase() !== 'CH';
 }
 
+/**
+ * Spalte „Steuersatz“ in der Pfandliste: entfällt nur in der Schweiz und nur
+ * mit der Fähigkeit `tax-rates` — eine ältere API führt den Satz wie bisher.
+ */
+export function pfandListShowsVatRate(capable: boolean, country: string | null | undefined): boolean {
+  return !capable || pfandSendsVatRate(country);
+}
+
 /** Eintrag der Pfandsatz-Auswahl; `labelKey: null` = nur die Zahl zeigen. */
 export interface PfandRateOption {
   rate: number;

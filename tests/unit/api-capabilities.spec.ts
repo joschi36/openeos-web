@@ -6,6 +6,7 @@ import { hasCapability } from '@/lib/api-capabilities';
 import { adminApi, apiClient, organizationsApi, taxRatesPath } from '@/lib/api-client';
 import {
   legacyTaxRateOptions,
+  pfandListShowsVatRate,
   pfandQueriesTaxRates,
   pfandRateSetup,
   taxRatesQueryEnabled,
@@ -136,6 +137,13 @@ test.describe('tax rates without the tax-rates capability', () => {
     expect(swiss).toMatchObject({ showField: false, sendRate: false });
     expect(pfandQueriesTaxRates(true, 'DE', false)).toBe(true);
     expect(pfandQueriesTaxRates(true, 'CH', false)).toBe(false);
+  });
+
+  test('Pfand list keeps the rate column without the capability, also for CH', () => {
+    expect(pfandListShowsVatRate(false, 'CH')).toBe(true);
+    expect(pfandListShowsVatRate(false, 'DE')).toBe(true);
+    expect(pfandListShowsVatRate(true, 'DE')).toBe(true);
+    expect(pfandListShowsVatRate(true, 'CH')).toBe(false);
   });
 
   test('the request path only carries scope=country when asked for', async () => {
