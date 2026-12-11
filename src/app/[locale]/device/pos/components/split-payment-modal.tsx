@@ -13,6 +13,7 @@ import { amountReceivedFor } from '@/utils/cash-tender';
 import type { OrderItem } from '@/types/order';
 import type { PaymentMethod } from '@/types/payment';
 import { testCheckout, type PosCardMode } from '@/utils/pos-card-mode';
+import { splitSheetRules } from '../utils/checkout-money';
 import { paymentMethodOf } from '../utils/pay-result';
 import { useOpenOrders, type OpenOrdersScope } from '../hooks/use-open-orders';
 import { PaySheet, type PayResult } from './pay-sheet';
@@ -120,8 +121,15 @@ export function SplitPaymentModal({
   }, [orders, selection, currency.roundingStep]);
   const selectedTotal = Math.round([...partsByOrder.values()].reduce((sum, part) => sum + part, 0) * 100) / 100;
   // CHF: eine Auswahl, die keine Rundungsstufe erreicht, ergibt Teil 0 — die API lehnt sie ab.
-  const hasZeroPart = [...partsByOrder.values()].some((part) => part < 0.01);
-  const hasSelection = Object.keys(selection).length > 0;
+  // EUR wie bisher (Trinkgeld, keine Sperre, löschen ab Betrag > 0).
+  const { allowTip, hasZeroPart, canClear } = splitSheetRules(
+    {
+      parts: [...partsByOrder.values()],
+      selectedTotal,
+      hasSelection: Object.keys(selection).length > 0,
+    },
+    currency,
+  );
   const remaining = orders.reduce((sum, o) => sum + Number(o.total) - Number(o.paidAmount || 0), 0);
 
   const change = (entry: UnpaidItem, delta: number) =>
@@ -222,7 +230,7 @@ export function SplitPaymentModal({
                 ]}
               />
               <span className="pos-grow" />
-              <Button variant="ghost" size="sm" disabled={!hasSelection} onClick={() => setSelection({})}>
+              <Button variant="ghost" size="sm" disabled={!canClear} onClick={() => setSelection({})}>
                 {t('clearSelection')}
               </Button>
               <Button variant="ghost" size="sm" onClick={() => selectAll(unpaidItems)}>
@@ -306,7 +314,7 @@ export function SplitPaymentModal({
         amount={selectedTotal}
         card={card}
         onPay={pay}
-        allowTip={false}
+        allowTip={allowTip}
         disabled={disabled}
         testMode={testCheckout(orders, testMode)}
       />

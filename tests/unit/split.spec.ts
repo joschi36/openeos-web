@@ -1,6 +1,7 @@
 import { orderSplitPart, splitPartAmount } from '@/lib/money/cumulative-split';
 import vectors from '@/lib/money/rounding-vectors.json';
-import { isCashReceivedValid } from '@/app/[locale]/device/pos/utils/checkout-money';
+import { isCashReceivedValid, splitSheetRules } from '@/app/[locale]/device/pos/utils/checkout-money';
+import { EUR_FALLBACK } from '@/lib/money/currencies';
 import type { CurrencyDefinition } from '@/lib/money/types';
 import { expect, test } from '@playwright/test';
 
@@ -95,5 +96,50 @@ test.describe('isCashReceivedValid', () => {
   });
   test('EUR: jeder Cent', () => {
     expect(isCashReceivedValid(10.02, EUR)).toBe(true);
+  });
+});
+
+test.describe('split sheet rules', () => {
+  const SWISS: CurrencyDefinition = {
+    code: 'CHF',
+    minorUnits: 2,
+    symbol: 'CHF',
+    short: 'Fr.',
+    ascii: 'CHF',
+    roundingStep: 0.05,
+    format: { decimalSeparator: '.', groupSeparator: "'", symbolFirst: true },
+  };
+
+  test('EUR as before: tip offered on card, no zero-part block, clear only with an amount', () => {
+    // eine Bestellung nur mit Gratis-Artikeln gewählt (Teil 0) neben einer bezahlten
+    expect(splitSheetRules({ parts: [0, 4.5], selectedTotal: 4.5, hasSelection: true }, EUR_FALLBACK)).toEqual({
+      allowTip: true,
+      hasZeroPart: false,
+      canClear: true,
+    });
+    expect(splitSheetRules({ parts: [0], selectedTotal: 0, hasSelection: true }, EUR_FALLBACK)).toEqual({
+      allowTip: true,
+      hasZeroPart: false,
+      canClear: false,
+    });
+  });
+
+  test('with rounding (CHF): no tip, a zero part blocks, clear with any selection', () => {
+    expect(splitSheetRules({ parts: [0, 4.5], selectedTotal: 4.5, hasSelection: true }, SWISS)).toEqual({
+      allowTip: false,
+      hasZeroPart: true,
+      canClear: true,
+    });
+    expect(splitSheetRules({ parts: [0], selectedTotal: 0, hasSelection: true }, SWISS).canClear).toBe(true);
+    expect(splitSheetRules({ parts: [4.5], selectedTotal: 4.5, hasSelection: true }, SWISS).hasZeroPart).toBe(false);
+  });
+
+  test('CHF without the rounding capability (step 0.01) behaves like EUR', () => {
+    const plain = { ...SWISS, roundingStep: 0.01 };
+    expect(splitSheetRules({ parts: [0, 4.5], selectedTotal: 4.5, hasSelection: true }, plain)).toEqual({
+      allowTip: true,
+      hasZeroPart: false,
+      canClear: true,
+    });
   });
 });

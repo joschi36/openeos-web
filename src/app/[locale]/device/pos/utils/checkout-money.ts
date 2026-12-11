@@ -95,6 +95,28 @@ export function displayPayable(cartPart: number, openAmount: number, currency: C
   return fromCents(toCents(roundedPayable(cartPart, currency)) + toCents(openAmount));
 }
 
+/**
+ * Regeln des Teilzahlungs-Blatts. Nur mit Rundung (Schritt > 0.01, CHF):
+ * kein Trinkgeld auf der Karte (die API bucht bei Teilzahlungen keins), eine
+ * Bestellung mit Teil 0 sperrt das Kassieren (die API lehnt sie ab), und
+ * „Auswahl löschen“ geht, sobald etwas gewählt ist (auch bei Teil 0). Ohne
+ * Rundung (EUR) wie bisher: Trinkgeld angeboten, keine Sperre, löschen ab
+ * einem Betrag über 0.
+ */
+export function splitSheetRules(
+  input: { parts: number[]; selectedTotal: number; hasSelection: boolean },
+  currency: CurrencyDefinition,
+): { allowTip: boolean; hasZeroPart: boolean; canClear: boolean } {
+  if (currency.roundingStep <= 0.01) {
+    return { allowTip: true, hasZeroPart: false, canClear: input.selectedTotal > 0 };
+  }
+  return {
+    allowTip: false,
+    hasZeroPart: input.parts.some((part) => part < 0.01),
+    canClear: input.hasSelection,
+  };
+}
+
 /** Eigener Rabatt (Tastatur) muss auf dem Rundungsschritt liegen (sonst 400 AMOUNT_NOT_ON_STEP). */
 export function isManualDiscountValid(amount: number, currency: CurrencyDefinition): boolean {
   return isOnStep(amount, currency.roundingStep);
