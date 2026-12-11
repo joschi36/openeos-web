@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Banner, Button, CartLine, EmptyState, Icon, IconBox, Spinner, useSwipeToClose } from '@openeos/ui';
 import { useDeviceCurrency } from '@/hooks/use-device-currency';
 import { useFormatPrice } from '@/hooks/use-format-price';
-import { roundedPayable } from '../utils/checkout-money';
+import { cartDiscount, cartDue } from '../utils/checkout-money';
 import { useCartHydration, useCartStore, type CartItem } from '@/stores/cart-store';
 import { tableCloseState } from '@/lib/operating-mode';
 import type { Order, OrderItem } from '@/types/order';
@@ -104,10 +104,9 @@ export function PosCart({
     updateItemQuantity,
     removeItem,
     clearCart,
+    appliedVouchers,
+    pfandReturns,
     getTotal,
-    getDiscount,
-    getPayableTotal,
-    getNetTotal,
     getPfandOffset,
     getNetPfandUnits,
     getNewPfandUnits,
@@ -127,9 +126,11 @@ export function PosCart({
   // Summen ausschließlich aus dem Warenkorb-Speicher (unveränderte Logik).
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = getTotal();
-  const discount = getDiscount();
-  // Angezeigt wird, was kassiert wird: auf den Rundungsschritt gerundet (CHF 0.05).
-  const payable = roundedPayable(chargePfand ? getPayableTotal() : getNetTotal(), currency);
+  // Angezeigt wird, was kassiert wird: Rabatt gedeckelt wie im Kassieren-Blatt,
+  // auf den Rundungsschritt gerundet (CHF 0.05).
+  const cart = { items, appliedVouchers, pfandReturns };
+  const discount = cartDiscount(cart, currency);
+  const payable = cartDue(cart, chargePfand, currency);
   const credited = chargePfand ? getPfandOffset().convertedSum : 0;
   const tokensShown = chargePfand && (getNewPfandUnits() > 0 || getReturnedPfandUnits() > 0);
   const netTokens = chargePfand ? getNetPfandUnits() : 0;

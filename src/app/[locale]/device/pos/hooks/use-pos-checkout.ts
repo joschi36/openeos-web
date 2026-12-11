@@ -26,6 +26,7 @@ import { usePosToast } from '../components/pos-toast';
 import { billOf, contextId } from '../utils/tables';
 import { batchPaymentFields, cashChangeOf } from '../utils/pay-result';
 import {
+  cartDiscount,
   checkoutDue,
   discountLimit,
   discountSplit,
@@ -257,7 +258,8 @@ export function usePosCheckout({
     const count = cart.getItemCount();
     setIsSending(true);
     try {
-      const order = await createOrder(cart.getDiscount());
+      // Rabatt gedeckelt wie beim Kassieren (CHF: auf dem Schritt, sonst 400 AMOUNT_NOT_ON_STEP).
+      const order = await createOrder(cartDiscount(cart, currency));
       clearSent();
       invalidate();
       notifyCustomerDisplayOrderCompleted('tab', order.orderNumber || order.dailyNumber?.toString() || null);

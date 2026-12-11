@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  cartDiscount,
+  cartDue,
   checkoutDue,
   displayPayable,
   isManualDiscountValid,
@@ -12,7 +14,7 @@ import {
   tabDue,
 } from '@/app/[locale]/device/pos/utils/checkout-money';
 import { mergeOpenTables } from '@/app/[locale]/device/pos/utils/tables';
-import type { ParkedCart } from '@/stores/cart-store';
+import { cartPayable, type CartContents, type ParkedCart } from '@/stores/cart-store';
 import { EUR_FALLBACK } from '@/lib/money/currencies';
 import type { CurrencyDefinition } from '@/lib/money/types';
 
@@ -144,5 +146,56 @@ test.describe('displayed amounts and step checks', () => {
     expect(isManualDiscountValid(2.5, CHF)).toBe(true);
     expect(isManualDiscountValid(2.33, CHF)).toBe(false);
     expect(isManualDiscountValid(2.33, EUR_FALLBACK)).toBe(true);
+  });
+});
+
+test.describe('cart display uses the pay sheet amount', () => {
+  const cart = (unitPrice: number, vouchers: number[], pfand = 0) =>
+    ({
+      items: [
+        {
+          id: 'i',
+          quantity: 1,
+          unitPrice,
+          refillCount: 0,
+          pfandType: pfand > 0 ? { id: 'p', amount: pfand, vatRate: 19 } : null,
+        },
+      ],
+      appliedVouchers: vouchers.map((amount, i) => ({ uid: `v${i}`, id: `v${i}`, name: 'Bon', amount })),
+      pfandReturns: [],
+    }) as unknown as CartContents;
+
+  test('CHF: voucher larger than an off-step goods value is capped on the step, like the pay sheet', () => {
+    const c = cart(4.34, [10]);
+    expect(cartDiscount(c, CHF)).toBe(4.3);
+    expect(cartDue(c, true, CHF)).toBe(0.05);
+    // gleicher Betrag wie das Kassieren-Blatt (ohne und mit offenen Bestellungen)
+    expect(cartDue(c, true, CHF)).toBe(checkoutDue({ goods: 4.34, discount: 4.3 }, CHF).due);
+    expect(tabDue({ sentOpen: 7.35, goods: 4.34, pfand: 0, discount: cartDiscount(c, CHF) }, CHF)).toBe(
+      displayPayable(cartDue(c, true, CHF), 7.35, CHF),
+    );
+  });
+
+  test('CHF: open tables list shows the same amount', () => {
+    const parked = { 'ev:togo': { ...cart(4.34, [10]), context: { kind: 'togo' }, updatedAt: 1 } } as unknown as Record<
+      string,
+      ParkedCart
+    >;
+    expect(mergeOpenTables([], parked, 'ev', false, CHF)[0].amount).toBe(0.05);
+  });
+
+  test('EUR: exactly the previous cart amount and discount', () => {
+    for (const [price, vouchers, pfand] of [
+      [4.34, [10], 0],
+      [4.34, [1, 0.5], 2],
+      [12.1, [], 1.5],
+      [0.1, [0.05], 0.2],
+    ] as [number, number[], number][]) {
+      const c = cart(price, vouchers, pfand);
+      for (const chargePfand of [true, false]) {
+        expect(cartDue(c, chargePfand, EUR_FALLBACK)).toBe(Math.round(cartPayable(c, chargePfand) * 100) / 100);
+      }
+      expect(cartDiscount(c, EUR_FALLBACK)).toBe(Math.min(vouchers.reduce((a, b) => a + b, 0), price));
+    }
   });
 });

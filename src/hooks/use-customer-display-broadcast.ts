@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import { useCartStore } from '@/stores/cart-store';
 import { stripCartPrices } from '@/lib/operating-mode';
 import type { CurrencyDefinition } from '@/lib/money/types';
-import { roundedPayable } from '@/app/[locale]/device/pos/utils/checkout-money';
+import { cartDiscount, cartDue } from '@/app/[locale]/device/pos/utils/checkout-money';
 
 // Mirrors CartUpdatePayload in openeos-api gateway-events.dto.ts
 export interface CustomerCartItem {
@@ -83,11 +83,12 @@ function buildSnapshot(chargePfand: boolean, hidePrices: boolean, currency: Curr
   }));
 
   const subtotal = state.getTotal();
-  const discount = state.getDiscount();
+  // Wie die Kasse kassiert: Rabatt gedeckelt wie im Kassieren-Blatt.
+  const discount = cartDiscount(state, currency);
   // Net deposit after offsetting any returned ("verrechnet") deposit.
   const pfand = chargePfand ? state.getNetPfandTotal() : 0;
   // Wie die Kasse kassiert: auf den Rundungsschritt der Währung gerundet (CHF 0.05).
-  const payable = roundedPayable(chargePfand ? state.getPayableTotal() : state.getNetTotal(), currency);
+  const payable = cartDue(state, chargePfand, currency);
 
   const snapshot: CustomerCartPayload = {
     status: 'active',

@@ -1,6 +1,6 @@
 import type { CurrencyDefinition } from '@/lib/money/types';
-import { cartItemCount, cartPayable, type ParkedCart } from '@/stores/cart-store';
-import { roundedPayable } from './checkout-money';
+import { cartItemCount, type ParkedCart } from '@/stores/cart-store';
+import { cartDue } from './checkout-money';
 import type { Order } from '@/types/order';
 import type { TableSelectView } from '@/types/device';
 import type {
@@ -176,8 +176,8 @@ export function mergeOpenTables(
     for (const [key, cart] of Object.entries(parked)) {
       if (!key.startsWith(`${eventId}:`) || cart.items.length === 0) continue;
       const id = contextId(cart.context);
-      // Wie die Kasse kassiert: auf den Rundungsschritt gerundet (CHF 0.05).
-      const local = roundedPayable(cartPayable(cart, chargePfand), currency);
+      // Wie die Kasse kassiert: Rabatt gedeckelt, auf den Rundungsschritt gerundet (CHF 0.05).
+      const local = cartDue(cart, chargePfand, currency);
       const existing = byId.get(id);
       if (existing) {
         existing.amount += local;

@@ -1,5 +1,6 @@
 import { roundToStep, toCents, isOnStep } from '@/lib/money/rounding';
 import type { CurrencyDefinition } from '@/lib/money/types';
+import { cartItemsTotal, cartPfandOffset, cartPfandTotal, type CartContents } from '@/stores/cart-store';
 
 /*
  * Zahlbetrag der Kasse. Den Betrag bucht die API (CHF: auf 0.05 gerundet);
@@ -55,6 +56,34 @@ export function discountLimit(goods: number, sentDiscountable: number, currency:
   if (discountReachesOpenOrders(currency)) return goods + sentDiscountable;
   const stepCents = toCents(currency.roundingStep);
   return fromCents(Math.floor(Math.max(0, toCents(goods)) / stepCents) * stepCents);
+}
+
+/** Pfand des Warenkorbs nach Verrechnung zurückgegebener Marken (nie negativ); 0 ohne Pfand. */
+export function cartNetPfand(cart: CartContents, chargePfand: boolean): number {
+  if (!chargePfand) return 0;
+  return Math.max(cartPfandTotal(cart.items) - cartPfandOffset(cart.items, cart.pfandReturns).convertedSum, 0);
+}
+
+/**
+ * Rabatt des Warenkorbs, gedeckelt wie beim Kassieren (`discountLimit`):
+ * ohne Rundung (EUR) bis zum Warenwert wie bisher, mit Rundung bis zum auf
+ * den Schritt abgerundeten Warenwert.
+ */
+export function cartDiscount(cart: CartContents, currency: CurrencyDefinition): number {
+  const requested = cart.appliedVouchers.reduce((sum, v) => sum + v.amount, 0);
+  return Math.min(requested, discountLimit(cartItemsTotal(cart.items), 0, currency));
+}
+
+/**
+ * Was der Warenkorb kostet (Warenkorb, Kundenanzeige, offene Tische):
+ * derselbe Betrag wie im Kassieren-Blatt ohne offene Bestellungen.
+ * EUR: Warenwert − Rabatt (nie negativ) + Pfand wie bisher.
+ */
+export function cartDue(cart: CartContents, chargePfand: boolean, currency: CurrencyDefinition): number {
+  return checkoutDue(
+    { goods: cartItemsTotal(cart.items), pfand: cartNetPfand(cart, chargePfand), discount: cartDiscount(cart, currency) },
+    currency,
+  ).due;
 }
 
 /**
