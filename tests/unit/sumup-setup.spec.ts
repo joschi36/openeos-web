@@ -10,12 +10,16 @@ import { ApiException } from '@/types/api';
  */
 
 test('nach erfolgreichem Speichern läuft der Verbindungstest', () => {
-  expect(nextActionAfterSave({ merchantCode: 'M1' })).toBe('test');
+  expect(nextActionAfterSave({ merchantCode: 'M1' }, true)).toBe('test');
 });
 
 test('ohne Händlercode gibt es nichts zu testen', () => {
-  expect(nextActionAfterSave({ merchantCode: '' })).toBe('none');
-  expect(nextActionAfterSave(undefined)).toBe('none');
+  expect(nextActionAfterSave({ merchantCode: '' }, true)).toBe('none');
+  expect(nextActionAfterSave(undefined, true)).toBe('none');
+});
+
+test('ältere API ohne Fähigkeit `currency`: kein automatischer Test (wie bisher)', () => {
+  expect(nextActionAfterSave({ merchantCode: 'M1' }, false)).toBe('none');
 });
 
 test('Testergebnis ohne Fehler ist ok', () => {

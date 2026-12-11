@@ -17,6 +17,7 @@ import { useActiveEvent } from '@/hooks/use-events';
 import { useEventPhase } from '@/lib/event-phase';
 import { useRefreshCurrentOrganization } from '@/components/shared/operating-mode-notices';
 import { useApiErrorMessage } from '@/hooks/use-api-error-message';
+import { useOrgCapability } from '@/hooks/use-api-capability';
 import { nextActionAfterSave, testOutcomeOf, type SumUpTestOutcome } from '@/utils/sumup-setup';
 
 export function SumUpIntegration() {
@@ -30,6 +31,8 @@ export function SumUpIntegration() {
   const integrationError = useIntegrationErrorMessage();
   const apiErrorMessage = useApiErrorMessage();
   const refreshOrganization = useRefreshCurrentOrganization();
+  // Kontowährung prüfen und an der Organisation ablegen kann nur eine API mit `currency`.
+  const currencyCapable = useOrgCapability('currency');
   // Währungskonflikt aus dem Verbindungstest: steht als Hinweis bei den
   // Zugangsdaten, die Zugangsdaten bleiben gespeichert.
   const [currencyMismatch, setCurrencyMismatch] = useState<{ error: unknown; outcome: SumUpTestOutcome } | null>(null);
@@ -97,7 +100,7 @@ export function SumUpIntegration() {
       queryClient.invalidateQueries({ queryKey: ['organizations'] });
       queryClient.invalidateQueries({ queryKey: ['sumup-readers', organizationId] });
       // Gleich prüfen, ob das SumUp-Konto zur Organisation passt.
-      if (nextActionAfterSave(data.settings?.sumup) === 'test') {
+      if (nextActionAfterSave(data.settings?.sumup, currencyCapable) === 'test') {
         testConnection.mutate({ auto: true });
       }
     },
@@ -127,7 +130,7 @@ export function SumUpIntegration() {
     },
     // Der Test legt die Kontowährung an der Organisation ab (Checkliste).
     onSettled: () => {
-      void refreshOrganization().catch(() => undefined);
+      if (currencyCapable) void refreshOrganization().catch(() => undefined);
     },
   });
 

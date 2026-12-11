@@ -9,9 +9,17 @@ import { ApiException } from '@/types/api';
 
 export const SUMUP_CURRENCY_MISMATCH = 'SUMUP_CURRENCY_MISMATCH';
 
-/** Nach dem Speichern: testen, sobald ein Händlercode hinterlegt ist. */
-export function nextActionAfterSave(saved: { merchantCode?: string | null } | null | undefined): 'test' | 'none' {
-  return saved?.merchantCode ? 'test' : 'none';
+/**
+ * Nach dem Speichern: testen, sobald ein Händlercode hinterlegt ist — nur mit
+ * einer API, die die Währung kennt (Fähigkeit `currency`): erst sie prüft
+ * dort die Kontowährung. Eine ältere API bleibt wie bisher beim Test per
+ * Knopf.
+ */
+export function nextActionAfterSave(
+  saved: { merchantCode?: string | null } | null | undefined,
+  currencyCapable: boolean,
+): 'test' | 'none' {
+  return currencyCapable && saved?.merchantCode ? 'test' : 'none';
 }
 
 export type SumUpTestOutcome =
