@@ -6,7 +6,10 @@ import {
   isManualDiscountValid,
   roundedPayable,
   discountSplit,
+  discountLimit,
+  discountReachesOpenOrders,
   parseCustomTip,
+  tabDue,
 } from '@/app/[locale]/device/pos/utils/checkout-money';
 import { mergeOpenTables } from '@/app/[locale]/device/pos/utils/tables';
 import type { ParkedCart } from '@/stores/cart-store';
@@ -55,6 +58,46 @@ test.describe('payable due with open orders', () => {
     expect(discountSplit(3, 10, true)).toEqual({ forNew: 3, forOpen: 0 });
     expect(discountSplit(12, 10, true)).toEqual({ forNew: 10, forOpen: 2 });
     expect(discountSplit(4, 0, false)).toEqual({ forNew: 0, forOpen: 4 });
+  });
+
+  test('EUR: a discount may reach the open orders, the amount is computed as before', () => {
+    expect(discountReachesOpenOrders(EUR_FALLBACK)).toBe(true);
+    expect(discountLimit(4.33, 7.35, EUR_FALLBACK)).toBe(11.68);
+    // gleiche Rechnung wie vorher: offen + Warenkorb + Pfand − Rabatt, auf Cent
+    const before = (sentOpen: number, goods: number, pfand: number, discount: number) =>
+      Math.max(0, Math.round((sentOpen + goods + pfand - discount) * 100) / 100);
+    for (const [sentOpen, goods, pfand, requested, sentDiscountable] of [
+      [7.35, 4.33, 0, 10, 7.35],
+      [7.35, 4.33, 2, 2, 7.35],
+      [12.1, 0, 0, 3, 12.1],
+      [0.3, 0.1, 0.2, 0, 0.3],
+      [5, 1.15, 0, 20, 4],
+    ]) {
+      const discount = Math.min(requested, discountLimit(goods, sentDiscountable, EUR_FALLBACK));
+      expect(tabDue({ sentOpen, goods, pfand, discount }, EUR_FALLBACK)).toBe(before(sentOpen, goods, pfand, discount));
+    }
+  });
+
+  test('CHF: a discount only reaches the new items, capped on the step', () => {
+    expect(discountReachesOpenOrders(CHF)).toBe(false);
+    expect(discountLimit(4.35, 7.35, CHF)).toBe(4.35);
+    // Warenwert neben dem Schritt (alte Preise): abgerundet, damit der Rabatt auf dem Schritt liegt
+    expect(discountLimit(4.33, 7.35, CHF)).toBe(4.3);
+    expect(discountLimit(0, 7.35, CHF)).toBe(0);
+  });
+
+  test('CHF: open orders (on the step) plus the rounded new order', () => {
+    // offen 7.35, neu 4.33 mit 2.00 Rabatt: 7.35 + round(2.33) = 7.35 + 2.35
+    expect(tabDue({ sentOpen: 7.35, goods: 4.33, pfand: 0, discount: 2 }, CHF)).toBe(9.7);
+    // Rabatt größer als der Warenwert: gedeckelt auf 4.30, Rest 0.03 rundet auf 0.05
+    const capped = Math.min(10, discountLimit(4.33, 7.35, CHF));
+    expect(tabDue({ sentOpen: 7.35, goods: 4.33, pfand: 0, discount: capped }, CHF)).toBe(7.4);
+    // nur offene Bestellungen: kein Rabatt, genau der offene Betrag
+    const none = Math.min(3, discountLimit(0, 7.35, CHF));
+    expect(none).toBe(0);
+    expect(tabDue({ sentOpen: 7.35, goods: 0, pfand: 0, discount: none }, CHF)).toBe(7.35);
+    // mit Pfand: 7.35 + round(4.30 + 2.02 − 1.00 = 5.32) = 7.35 + 5.30
+    expect(tabDue({ sentOpen: 7.35, goods: 4.3, pfand: 2.02, discount: 1 }, CHF)).toBe(12.65);
   });
 });
 

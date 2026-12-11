@@ -25,7 +25,14 @@ import type { PayResult } from '../components/pay-sheet';
 import { usePosToast } from '../components/pos-toast';
 import { billOf, contextId } from '../utils/tables';
 import { batchPaymentFields, cashChangeOf } from '../utils/pay-result';
-import { checkoutDue, doneRounding, discountSplit, openRoundingOf } from '../utils/checkout-money';
+import {
+  checkoutDue,
+  discountLimit,
+  discountSplit,
+  doneRounding,
+  openRoundingOf,
+  tabDue,
+} from '../utils/checkout-money';
 import type { CurrencyDefinition } from '@/lib/money/types';
 import { reportTse } from './use-pos-tse';
 import type { TseReceiptView } from '@/types/tse';
@@ -58,10 +65,8 @@ interface CheckoutContext {
 
 export interface CheckoutTotals {
   /**
-   * Zu zahlen: offene Bestellungen + Warenkorb − Rabatt. Ohne offene
-   * Bestellungen der Betrag, den die API bucht (auf den Rundungsschritt der
-   * Währung gerundet). Mit offenen Bestellungen nur eine Schätzung aus den
-   * lokalen Daten: den Betrag nennt die Abfrage der API (`payableDue`).
+   * Zu zahlen: offene Bestellungen + Warenkorb − Rabatt — der Betrag, den
+   * die API bucht (Warenkorb auf den Rundungsschritt der Währung gerundet).
    */
   due: number;
   /** Netto-Pfand der ungesendeten Positionen. */
@@ -79,8 +84,8 @@ export interface CheckoutTotals {
  * Summen fürs Kassieren (Spezifikation §5.2.3). Ohne gesendete Bestellungen
  * `getPayableTotal()` des Warenkorbs (selbst ungerundet) auf den Rundungsschritt
  * der Währung gerundet (CHF 0.05) — der Betrag, den die API bucht. Mit ihnen
- * darf ein Rabatt auch deren Positionen (ohne Pfand) mindern; dann ist `due`
- * nur eine Schätzung (siehe `due`).
+ * darf ein Rabatt ohne Rundung (EUR) auch deren Positionen (ohne Pfand)
+ * mindern; mit Rundung nur die neuen Positionen (`discountLimit`, `tabDue`).
  */
 export function checkoutTotals(
   cart: CartContents,
@@ -94,10 +99,10 @@ export function checkoutTotals(
     ? Math.max(cartPfandTotal(cart.items) - cartPfandOffset(cart.items, cart.pfandReturns).convertedSum, 0)
     : 0;
   const requested = cart.appliedVouchers.reduce((sum, v) => sum + v.amount, 0);
-  const discount = Math.min(requested, itemsTotal + bill.sentDiscountable);
+  const discount = Math.min(requested, discountLimit(itemsTotal, bill.sentDiscountable, currency));
   const hasOpen = bill.openOrderIds.length > 0;
   const due = hasOpen
-    ? Math.max(0, Math.round((bill.sentOpen + itemsTotal + pfand - discount) * 100) / 100)
+    ? tabDue({ sentOpen: bill.sentOpen, goods: itemsTotal, pfand, discount }, currency)
     : checkoutDue({ goods: itemsTotal, pfand, discount }, currency).due;
   return {
     due,

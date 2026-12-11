@@ -34,6 +34,48 @@ export function checkoutDue(parts: DueParts, currency: CurrencyDefinition): { du
 }
 
 /**
+ * Darf ein Rabatt offene Bestellungen mindern? Nur ohne Rundung (Schritt
+ * 0.01, z. B. EUR) — wie bisher. Mit Rundung (CHF 0.05) verteilt die API
+ * einen Rabatt über alle Bestellungen und rundet jede neu; ohne Abfrage des
+ * Betrags bei der API kann die Kasse das nicht sicher vorausrechnen. Dort
+ * mindert ein Rabatt nur die neuen Positionen.
+ */
+export function discountReachesOpenOrders(currency: CurrencyDefinition): boolean {
+  return currency.roundingStep <= 0.01;
+}
+
+/**
+ * Höchster Rabatt beim Kassieren. Ohne Rundung: neue Positionen plus der
+ * rabattierbare Teil der offenen Bestellungen (wie bisher). Mit Rundung: nur
+ * der Warenwert der neuen Positionen, auf den Schritt abgerundet — so liegt
+ * der Rabatt auf dem Schritt (sonst AMOUNT_NOT_ON_STEP) und bleibt ganz bei
+ * der neuen Bestellung.
+ */
+export function discountLimit(goods: number, sentDiscountable: number, currency: CurrencyDefinition): number {
+  if (discountReachesOpenOrders(currency)) return goods + sentDiscountable;
+  const stepCents = toCents(currency.roundingStep);
+  return fromCents(Math.floor(Math.max(0, toCents(goods)) / stepCents) * stepCents);
+}
+
+/**
+ * Zahlbetrag mit offenen Bestellungen (ohne Trinkgeld). Ohne Rundung wie
+ * bisher: offen + Warenkorb − Rabatt. Mit Rundung: die offenen Bestellungen
+ * liegen schon auf dem Schritt, der Rabatt (`discountLimit`) trifft nur die
+ * neue Bestellung — deren Betrag rundet die API wie `checkoutDue`. So ist
+ * der Betrag genau der, den die API bucht.
+ */
+export function tabDue(
+  input: { sentOpen: number; goods: number; pfand: number; discount: number },
+  currency: CurrencyDefinition,
+): number {
+  if (discountReachesOpenOrders(currency)) {
+    return Math.max(0, Math.round((input.sentOpen + input.goods + input.pfand - input.discount) * 100) / 100);
+  }
+  const fresh = checkoutDue({ goods: input.goods, pfand: input.pfand, discount: input.discount }, currency).due;
+  return fromCents(toCents(input.sentOpen) + toCents(fresh));
+}
+
+/**
  * Rabatt bei neuen Positionen plus offenen Bestellungen: die API verteilt von
  * der letzten Bestellung rückwärts, die neue ist die letzte — sie bekommt
  * zuerst (bis zum Warenwert), der Rest geht auf die offenen Bestellungen.
@@ -53,7 +95,7 @@ export function displayPayable(cartPart: number, openAmount: number, currency: C
   return fromCents(toCents(roundedPayable(cartPart, currency)) + toCents(openAmount));
 }
 
-/** Eigener Rabatt (Tastatur) muss auf dem Rundungsschritt liegen (sonst 400 AMOUNT_NOT_ON_STEP bei der Abfrage). */
+/** Eigener Rabatt (Tastatur) muss auf dem Rundungsschritt liegen (sonst 400 AMOUNT_NOT_ON_STEP). */
 export function isManualDiscountValid(amount: number, currency: CurrencyDefinition): boolean {
   return isOnStep(amount, currency.roundingStep);
 }

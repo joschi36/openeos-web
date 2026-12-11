@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import {
   checkoutDue,
+  discountReachesOpenOrders,
   isCashReceivedValid,
   isManualDiscountValid,
   parseCustomTip,
@@ -82,6 +83,11 @@ test.describe('without the capability the till computes as before', () => {
     expect(isCashReceivedValid(4.33, plain)).toBe(true);
     expect(isManualDiscountValid(2.33, plain)).toBe(true);
     expect(parseCustomTip('1.23', plain)).toEqual({ tip: 1.23, valid: true });
+  });
+
+  test('a discount may reach open orders again', () => {
+    expect(discountReachesOpenOrders(plain)).toBe(true);
+    expect(discountReachesOpenOrders(CHF)).toBe(false);
   });
 
   test('split parts are the sum of the selected items', () => {
