@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { getDefaultElements } from '@/app/[locale]/(dashboard)/printers/templates/[id]/utils/default-templates';
-import { PALETTE_ITEMS } from '@/app/[locale]/(dashboard)/printers/templates/[id]/utils/palette-items';
+import { PALETTE_ITEMS, paletteItemsFor } from '@/app/[locale]/(dashboard)/printers/templates/[id]/utils/palette-items';
 import { renderPreview } from '@/app/[locale]/(dashboard)/printers/templates/[id]/utils/preview-renderer';
 import { generateTemplate } from '@/app/[locale]/(dashboard)/printers/templates/[id]/utils/template-generator';
 import { EUR_FALLBACK } from '@/lib/money/currencies';
@@ -26,7 +26,7 @@ const CHF: CurrencyDefinition = {
 const CURRENCY_DEFAULT =
   "{% set currency = currency if currency is defined and currency is mapping else {'ascii':'EUR','short':'EUR','format':{'decimalSeparator':',','groupSeparator':'.','symbolFirst':False}} %}";
 
-const receipt = generateTemplate({ paperWidth: 80, elements: getDefaultElements('receipt') }, CHF);
+const receipt = generateTemplate({ paperWidth: 80, elements: getDefaultElements('receipt', CHF) }, CHF);
 
 test.describe('Designer-Beleg: waehrungsfaehig (CHF)', () => {
   test('enthaelt die CURRENCY_DEFAULT-Zeile der API', () => {
@@ -77,14 +77,14 @@ test.describe('Designer-Beleg: waehrungsfaehig (CHF)', () => {
   });
 
   test('Palette bietet die MWST-Nummer, mit Beschriftung in de und en', () => {
-    expect(PALETTE_ITEMS.some((p) => p.field === 'vat_number')).toBe(true);
+    expect(paletteItemsFor(CHF).some((p) => p.field === 'vat_number')).toBe(true);
     expect(de.printTemplates.designer.fields.vat_number).toBeTruthy();
     expect(en.printTemplates.designer.fields.vat_number).toBeTruthy();
   });
 
   test('Vorschau mit dem Standard-Beleg laeuft', () => {
     const out = renderPreview(
-      { paperWidth: 80, elements: getDefaultElements('receipt') },
+      { paperWidth: 80, elements: getDefaultElements('receipt', EUR_FALLBACK) },
       { feed: (n) => `${n}`, cut: 'x' },
       EUR_FALLBACK,
     );
@@ -134,21 +134,24 @@ test.describe('Designer-Beleg: Euro unveraendert', () => {
   test('Standardvorlagen: Zeichen fuer Zeichen wie bisher', () => {
     for (const type of TYPES) {
       for (const paperWidth of WIDTHS) {
-        const design = { paperWidth, elements: getDefaultElements(type) };
+        const design = { paperWidth, elements: getDefaultElements(type, EUR_FALLBACK) };
         expect(generateTemplate(design, EUR_FALLBACK)).toBe(generateDevTemplate(design));
+        // auch eine Standardvorlage mit MWST-Nummer (z. B. nach Wechsel zu Euro) bleibt die bisherige
+        const swissDesign = { paperWidth, elements: getDefaultElements(type, CHF) };
+        expect(generateTemplate(swissDesign, EUR_FALLBACK)).toBe(generateDevTemplate(design));
       }
     }
   });
 
-  test('die MWST-Nummer fehlt in Euro-Vorlagen wie bisher', () => {
-    const design = { paperWidth: 80 as const, elements: getDefaultElements('receipt') };
-    const eur = generateTemplate(design, EUR_FALLBACK);
+  test('Euro: keine MWST-Nummer in Palette, Standardbeleg und Vorlage', () => {
+    expect(paletteItemsFor(EUR_FALLBACK).some((p) => p.field === 'vat_number')).toBe(false);
+    expect(paletteItemsFor(EUR_FALLBACK)).toEqual(PALETTE_ITEMS.filter((p) => p.field !== 'vat_number'));
+    expect(getDefaultElements('receipt', EUR_FALLBACK).some((e) => e.field === 'vat_number')).toBe(false);
+    expect(getDefaultElements('receipt', CHF).some((e) => e.field === 'vat_number')).toBe(true);
+    const eur = generateTemplate({ paperWidth: 80, elements: getDefaultElements('receipt', CHF) }, EUR_FALLBACK);
     expect(eur).not.toContain('vat_number');
     expect(eur).not.toContain('rounding_amount');
     expect(eur).not.toContain('currency(currency.ascii)');
-    // die neue Standardvorlage ohne das Feld ergibt dieselbe Vorlage
-    const withoutVat = { ...design, elements: design.elements.filter((e) => e.field !== 'vat_number') };
-    expect(generateTemplate(withoutVat, EUR_FALLBACK)).toBe(eur);
   });
 
   test('jedes Palettenelement mit allen Darstellungen: wie bisher', () => {
@@ -184,7 +187,7 @@ test.describe('Designer-Beleg: Euro unveraendert', () => {
   });
 
   test('andere Waehrungen: waehrungsfaehig', () => {
-    const design = { paperWidth: 80 as const, elements: getDefaultElements('receipt') };
+    const design = { paperWidth: 80 as const, elements: getDefaultElements('receipt', CHF) };
     expect(generateTemplate(design, CHF)).not.toBe(generateDevTemplate(design));
     expect(generateTemplate(design, CHF)).toContain(CURRENCY_DEFAULT);
   });

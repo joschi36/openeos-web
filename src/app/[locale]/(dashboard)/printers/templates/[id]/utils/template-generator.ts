@@ -27,6 +27,15 @@ interface GenerateMode {
 }
 
 /**
+ * Waehrungsfaehiger Beleg (Rundungszeile, MWST je Satz, MWST-Nummer) nur
+ * ausserhalb des Euro; Euro-Organisationen behalten Vorlage, Palette und
+ * Standardbeleg wie bisher.
+ */
+export function currencyAwareReceipt(currency: Pick<CurrencyDefinition, 'code'>): boolean {
+  return currency.code !== 'EUR';
+}
+
+/**
  * Generates a Jinja2 + ESC/POS markup template from designer elements.
  * This output is what the printer agent renders.
  *
@@ -35,7 +44,7 @@ interface GenerateMode {
  * MWST je Satz, MWST-Nummer).
  */
 export function generateTemplate(design: PrintTemplateDesign, currency: Pick<CurrencyDefinition, 'code'>): string {
-  const legacy = currency.code === 'EUR';
+  const legacy = !currencyAwareReceipt(currency);
   const mode: GenerateMode = { legacy, cur: legacy ? '|currency' : CUR };
   const cols = design.paperWidth === 80 ? 42 : 32;
   const lines: string[] = [];

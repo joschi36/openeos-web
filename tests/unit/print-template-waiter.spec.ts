@@ -99,11 +99,11 @@ test.describe('Bon-Element „Bedienung“ / „Gerät“', () => {
   });
 
   test('Standard-Küchenbon zeigt die Bedienung, Kassenbon nicht', () => {
-    const kitchen = getDefaultElements('kitchen_ticket').filter((el) => el.field === 'waiter_name');
+    const kitchen = getDefaultElements('kitchen_ticket', EUR_FALLBACK).filter((el) => el.field === 'waiter_name');
     expect(kitchen).toHaveLength(1);
     expect(kitchen[0]).toMatchObject({ label: 'Bedienung: ', condition: 'waiter_name' });
     for (const type of ['receipt', 'order_ticket'] as const) {
-      expect(getDefaultElements(type).some((el) => el.field === 'waiter_name' || el.field === 'device_name')).toBe(false);
+      expect(getDefaultElements(type, EUR_FALLBACK).some((el) => el.field === 'waiter_name' || el.field === 'device_name')).toBe(false);
     }
   });
 });

@@ -1,4 +1,7 @@
+import type { CurrencyDefinition } from '@/lib/money/types';
 import type { PaletteItem } from '@/types/print-template';
+
+import { currencyAwareReceipt } from './template-generator';
 
 export const PALETTE_ITEMS: PaletteItem[] = [
   // Layout elements
@@ -46,6 +49,12 @@ export const PALETTE_ITEMS: PaletteItem[] = [
   { type: 'field', field: 'qr_code', labelKey: 'fields.qr_code', icon: 'qr-code', category: 'other' },
   { type: 'field', field: 'barcode', labelKey: 'fields.barcode', icon: 'barcode', category: 'other' },
 ];
+
+/** Palette der Organisation: die MWST-Nummer nur im waehrungsfaehigen Beleg (nicht Euro). */
+export function paletteItemsFor(currency: Pick<CurrencyDefinition, 'code'>): PaletteItem[] {
+  const vatNumber = currencyAwareReceipt(currency);
+  return PALETTE_ITEMS.filter((item) => item.field !== 'vat_number' || vatNumber);
+}
 
 export const PALETTE_CATEGORIES = [
   { key: 'layout', labelKey: 'layoutElements' },

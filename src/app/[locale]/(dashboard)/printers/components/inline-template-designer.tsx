@@ -89,7 +89,7 @@ export function InlineTemplateDesigner({
     if (existingTemplate?.template?.elements && existingTemplate.template.elements.length > 0) {
       return existingTemplate.template;
     }
-    return { paperWidth: 80, elements: getDefaultElements(templateType) };
+    return { paperWidth: 80, elements: getDefaultElements(templateType, currency) };
   });
 
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
@@ -169,7 +169,7 @@ export function InlineTemplateDesigner({
     if (!ok) return;
     setDesign((prev) => ({
       ...prev,
-      elements: getDefaultElements(templateType),
+      elements: getDefaultElements(templateType, currency),
     }));
     setSelectedElementId(null);
   };
