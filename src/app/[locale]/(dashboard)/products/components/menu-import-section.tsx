@@ -34,6 +34,7 @@ import {
   MENU_IMPORT_MAX_FILES,
   MENU_IMPORT_MAX_MB,
   MENU_IMPORT_MAX_TEXT,
+  MENU_PLACEHOLDER_DEPOSIT,
   type PreviewRow,
   type PreviewState,
   buildApplyPayload,
@@ -377,7 +378,7 @@ export function MenuImportSection({ eventId, onClose, onWideChange }: MenuImport
             className="textarea menu-import__textarea"
             value={text}
             maxLength={MENU_IMPORT_MAX_TEXT}
-            placeholder={t('text.placeholder')}
+            placeholder={t('text.placeholder', { deposit: formatCurrency(MENU_PLACEHOLDER_DEPOSIT) })}
             onChange={(e) => {
               setText(e.target.value);
               setInputError(null);

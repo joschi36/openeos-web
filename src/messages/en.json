@@ -2854,7 +2854,7 @@
       },
       "text": {
         "label": "Menu as text",
-        "placeholder": "From the grill\nBratwurst in a roll 3.50\nSteak with bread 8.00\n\nDrinks\nLager 0.3 l 3.00 / 0.5 l 4.00 plus 2.00 deposit",
+        "placeholder": "From the grill\nBratwurst in a roll 3.50\nSteak with bread 8.00\n\nDrinks\nLager 0.3 l 3.00 / 0.5 l 4.00 plus {deposit} deposit",
         "count": "{count} of {max} characters"
       },
       "fileProblems": {

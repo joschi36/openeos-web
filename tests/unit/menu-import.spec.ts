@@ -6,6 +6,7 @@ import {
   EMPTY_MENU_SUGGESTION,
   MENU_IMPORT_ACCEPT,
   MENU_IMPORT_IMAGE_ACCEPT,
+  MENU_PLACEHOLDER_DEPOSIT,
   buildApplyPayload,
   buildPreview,
   checkMenuFiles,
@@ -16,6 +17,9 @@ import {
   parsePrice,
   preselectIcon,
 } from '@/lib/menu-import';
+import de from '@/messages/de.json';
+import en from '@/messages/en.json';
+import { formatCurrency, toIntlLocale } from '@/utils/format';
 
 import type { MenuSuggestion } from '@/types/assistant';
 
@@ -452,5 +456,19 @@ test.describe('assistant status', () => {
     expect(privacyUrl('en', 'https://staging.openeos.de/datenschutz')).toBe(
       'https://staging.openeos.de/en/datenschutz',
     );
+  });
+});
+
+test.describe('menu text placeholder', () => {
+  // Wie useLocaleFormat().formatCurrency: Währung und Land der Organisation.
+  const deposit = (lang: string, country: string, code: string) =>
+    formatCurrency(MENU_PLACEHOLDER_DEPOSIT, toIntlLocale(lang, country), code);
+
+  test('the deposit carries the organization currency', () => {
+    expect(de.products.menuImport.text.placeholder).toContain('zzgl. {deposit} Pfand');
+    expect(en.products.menuImport.text.placeholder).toContain('plus {deposit} deposit');
+    expect(deposit('de', 'DE', 'EUR')).toBe('2,00\u00a0€');
+    expect(deposit('en', 'DE', 'EUR')).toBe('€2.00');
+    expect(deposit('de', 'CH', 'CHF')).toBe('CHF\u00a02.00');
   });
 });

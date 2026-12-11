@@ -21,6 +21,8 @@ import type {
 export const MENU_IMPORT_MAX_FILES = 6;
 export const MENU_IMPORT_MAX_MB = 10;
 export const MENU_IMPORT_MAX_TEXT = 20000;
+/** Pfand im Beispieltext des Textfelds; formatiert in der Währung der Organisation („2,00 €“, „CHF 2.00“). */
+export const MENU_PLACEHOLDER_DEPOSIT = 2;
 export const MENU_IMPORT_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const MENU_IMPORT_PDF_TYPE = 'application/pdf';
 export const MENU_IMPORT_ACCEPT = [...MENU_IMPORT_IMAGE_TYPES, MENU_IMPORT_PDF_TYPE].join(',');

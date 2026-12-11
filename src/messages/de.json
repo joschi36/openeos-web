@@ -2206,7 +2206,7 @@
       },
       "text": {
         "label": "Speisekarte als Text",
-        "placeholder": "Vom Grill\nBratwurst im Brötchen 3,50\nSteak mit Brot 8,00\n\nGetränke\nPils 0,3 l 3,00 / 0,5 l 4,00 zzgl. 2,00 Pfand",
+        "placeholder": "Vom Grill\nBratwurst im Brötchen 3,50\nSteak mit Brot 8,00\n\nGetränke\nPils 0,3 l 3,00 / 0,5 l 4,00 zzgl. {deposit} Pfand",
         "count": "{count} von {max} Zeichen"
       },
       "fileProblems": {
