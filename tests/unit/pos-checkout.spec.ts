@@ -116,7 +116,7 @@ test.describe('custom tip', () => {
   });
 });
 
-test.describe('fix round 1', () => {
+test.describe('displayed amounts and step checks', () => {
   test('displayed payable is step-rounded: CHF 12.33 -> 12.35, EUR unchanged', () => {
     expect(roundedPayable(12.33, CHF)).toBe(12.35);
     expect(roundedPayable(12.32, CHF)).toBe(12.3);
