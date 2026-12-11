@@ -48,6 +48,7 @@ import { PosToastProvider, usePosToast } from './components/pos-toast';
 import { SplitPaymentModal } from './components/split-payment-modal';
 import { TableSwitchSheet } from './components/table-switch-sheet';
 import { useOpenOrders, type OpenOrdersScope } from './hooks/use-open-orders';
+import { usePayableDue } from './hooks/use-payable-due';
 import { checkoutTotals, usePosCheckout } from './hooks/use-pos-checkout';
 import { usePosData } from './hooks/use-pos-data';
 import { usePosTheme } from './hooks/use-pos-theme';
@@ -336,6 +337,10 @@ function PosApp() {
         ? t('tables.togo')
         : t('cartV2.contextCounter');
 
+  const totals = checkoutTotals(cart, chargePfand, sentOrders, currency);
+  // Zahlbetrag: offene Bestellungen kommen von der API (Abfrage), sonst lokal.
+  const payable = usePayableDue({ open: sheet === 'pay', totals, currency });
+
   const checkout = usePosCheckout({
     eventId,
     orderingMode,
@@ -344,6 +349,7 @@ function PosApp() {
     sentOrders,
     contextLabel,
     orderOnly,
+    onTotalMismatch: payable.applyMismatch,
     onTableInvalid: () => {
       if (!tablesEnabled) return;
       setCarryDefault(true);
@@ -488,7 +494,6 @@ function PosApp() {
     );
   }
 
-  const totals = checkoutTotals(cart, chargePfand, sentOrders, currency);
   // Offener Tisch mit gesendeten Bestellungen: übergeben (eigene jede
   // Bedienung, fremde nur Schichtleitung — der Server prüft das).
   const currentEntry =
@@ -716,7 +721,7 @@ function PosApp() {
           onClose={() => setSheet(null)}
           title={t('pay.title', { context: contextLabel })}
           subtitle={t('order.itemCount', { count: cart.getItemCount() })}
-          amount={totals.due}
+          amount={payable.due}
           pfandIncluded={totals.pfand}
           card={card}
           discount={
@@ -728,11 +733,14 @@ function PosApp() {
           }
           onSplit={canSplit ? () => void openSplit() : undefined}
           onPay={async (result) => {
-            const info = await checkout.pay(result);
+            const info = await checkout.pay(result, payable.due);
             setSheet(null);
             setDone(info);
           }}
-          disabled={offline}
+          disabled={offline || payable.blocked}
+          quoteError={payable.error ? apiErrorMessage(payable.errorObject, t('pay.quoteFailed')) : null}
+          onRetryQuote={payable.refetch}
+          chargeOrderIds={totals.openOrderIds}
           persistKey={UNSAVED_KEY}
           tokenTypes={tokenTypes}
           testMode={isTest}

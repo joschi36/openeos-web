@@ -15,7 +15,7 @@ import { getOrderChannel, type Order, type OrderChannel, type OrderItemStatus } 
 import type { OrderDetail, OrderDisplayStatus } from '@/types/order-history';
 import { cancellableQuantity, paymentIcon, paymentKey } from '@/utils/order-history';
 import type { RefundPreset } from '@/utils/refund-form';
-import { buildTotalRows } from '@/utils/order-totals-view';
+import { buildTotalRows, reviewMismatchOf } from '@/utils/order-totals-view';
 
 import { TseReceiptBlock } from '@/components/tse/tse-receipt-block';
 import { useOrderTse } from '@/hooks/use-tse';
@@ -79,6 +79,9 @@ export function OrderDetailModal({ order, creatorLabel, orderOnly = false, onClo
   const mayRefund = hasPermission('orders');
   const [cancelOpen, setCancelOpen] = useState(false);
   const [refund, setRefund] = useState<RefundPreset | null>(null);
+  // Prüfhinweis: Notiz und „schon erledigt“ (die Zeile in der Liste ist ein Schnappschuss).
+  const [reviewNote, setReviewNote] = useState('');
+  const [reviewDoneId, setReviewDoneId] = useState<string | null>(null);
 
   /** Nach Storno/Erstattung: Detail, Liste und Kennzahlen neu laden. */
   const refresh = () => {
@@ -91,6 +94,17 @@ export function OrderDetailModal({ order, creatorLabel, orderOnly = false, onClo
     mutationFn: (refundId: string) => ordersApi.reprintRefund(organizationId!, order!.id, refundId),
     onSuccess: (res) =>
       res.data?.printed ? toast.success(t('orders.history.reprinted')) : toast.error(t('orders.history.noPrinter')),
+    onError: (error) => toast.error(apiErrorMessage(error)),
+  });
+
+  const resolveReview = useMutation({
+    mutationFn: () => ordersApi.resolveReview(organizationId!, order!.id, reviewNote.trim() || undefined),
+    onSuccess: () => {
+      setReviewDoneId(order!.id);
+      setReviewNote('');
+      toast.success(t('orders.detail.review.resolved'));
+      refresh();
+    },
     onError: (error) => toast.error(apiErrorMessage(error)),
   });
 
@@ -125,6 +139,9 @@ export function OrderDetailModal({ order, creatorLabel, orderOnly = false, onClo
     },
     (value) => formatCurrency(value),
   );
+  // Zahlung mit abweichendem Betrag gebucht: Prüfhinweis bis „Geprüft“.
+  const needsReview = order.metadata?.reviewRequired === true && reviewDoneId !== order.id;
+  const mismatch = reviewMismatchOf(order.metadata);
 
   // Wie an der Kasse: unbezahlte Positionen stornieren, bezahlte nur mit
   // Erstattung; erstatten, solange etwas erstattbar ist.
@@ -162,6 +179,69 @@ export function OrderDetailModal({ order, creatorLabel, orderOnly = false, onClo
                 </span>
               )}
             </div>
+
+            {needsReview && !orderOnly && (
+              <div
+                data-testid="order-review-banner"
+                role="alert"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  padding: '10px 12px',
+                  borderRadius: 8,
+                  border: '1px solid var(--warning, #d9a400)',
+                  background: 'color-mix(in oklab, var(--warning, #d9a400) 10%, transparent)',
+                }}
+              >
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 600 }}>
+                  <Icon name="alert" size={16} />
+                  {t('orders.detail.review.title')}
+                </div>
+                <div style={{ fontSize: 13 }}>{t('orders.detail.review.text')}</div>
+                {mismatch && (
+                  <div className="mono" style={{ fontSize: 13, display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}>
+                    {mismatch.charged !== null && (
+                      <span>
+                        {t('orders.detail.review.charged')}: {formatCurrency(mismatch.charged)}
+                      </span>
+                    )}
+                    {mismatch.expected !== null && (
+                      <span>
+                        {t('orders.detail.review.expected')}: {formatCurrency(mismatch.expected)}
+                      </span>
+                    )}
+                    {mismatch.due !== null && (
+                      <span>
+                        {t('orders.detail.review.due')}: {formatCurrency(mismatch.due)}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {mayRefund && (
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <input
+                      className="input"
+                      style={{ flex: 1 }}
+                      value={reviewNote}
+                      maxLength={500}
+                      onChange={(e) => setReviewNote(e.target.value)}
+                      placeholder={t('orders.detail.review.note')}
+                      aria-label={t('orders.detail.review.note')}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn--secondary"
+                      disabled={resolveReview.isPending}
+                      onClick={() => resolveReview.mutate()}
+                    >
+                      <Icon name="check" size={16} />
+                      {t('orders.detail.review.resolve')}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Meta grid */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12 }}>

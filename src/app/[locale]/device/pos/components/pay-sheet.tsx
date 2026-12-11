@@ -27,8 +27,17 @@ import { tokenTenders, tokenValue, tokensValueCents, type TokenTender, type Toke
 import { shouldOpenCashDrawer } from '@/utils/cash-drawer';
 import { initialPayMethod, isTestPayMethod, type PayMethod, type PosCardMode } from '@/utils/pos-card-mode';
 import { toCents } from '@/lib/money/rounding';
+import { errorReason } from '../hooks/use-pos-checkout';
 import { usePosCompact } from '../hooks/use-pos-compact';
-import { isCashReceivedValid, isManualDiscountValid, parseCustomTip } from '../utils/checkout-money';
+import {
+  expectedTotalOf,
+  isCashReceivedValid,
+  isManualDiscountValid,
+  parseCustomTip,
+  payErrorAction,
+  stampCharge,
+  withChargeRequestId,
+} from '../utils/checkout-money';
 import { useSumupCheckout } from '../hooks/use-sumup-checkout';
 import { PosSheet } from './pos-sheet';
 
@@ -51,6 +60,22 @@ export interface PayResult {
   tokenExcessAsTip?: boolean;
   /** Wert der Marken (Euro), für das Abschluss-Blatt. */
   tokenValue?: number;
+  /**
+   * Kennung der Belastung (UUID): das Blatt legt sie je Kassierung an. Sie steht
+   * am Ergebnis, das als „nicht gespeichert“ im sessionStorage liegt — „Erneut
+   * speichern“ wiederholt damit dieselbe Belastung (die API bucht sie nicht
+   * doppelt); ein neuer Verkauf bekommt eine neue.
+   */
+  requestId?: string;
+  /** Was die Zahlart kassiert (Geld nach Marken, inkl. Trinkgeld) — der angezeigte Betrag. */
+  expectedTotal?: number;
+  /**
+   * Beim Start der Belastung festgehalten (`stampCharge`): die offenen
+   * Bestellungen und der Zahlbetrag. Eine Wiederholung bucht genau diese,
+   * auch wenn sie lokal inzwischen bezahlt aussehen (gebucht, Antwort verloren).
+   */
+  orderIds?: string[];
+  payableDue?: number;
 }
 
 export interface PayDiscount {
@@ -99,6 +124,16 @@ interface PaySheetProps {
    * speichern“ erreichbar statt erneut zu kassieren.
    */
   persistKey?: string;
+  /**
+   * Der Betrag stammt von der API (Abfrage der offenen Bestellungen) und
+   * konnte nicht geholt werden: Hinweis mit „Erneut abfragen“, kassieren
+   * gesperrt (über `disabled`). Text der Meldung (Grund der API, z. B.
+   * AMOUNT_NOT_ON_STEP, ORDER_ALREADY_PAID).
+   */
+  quoteError?: string | null;
+  onRetryQuote?: () => void;
+  /** Offene Bestellungen, die diese Belastung kassiert (werden am Ergebnis gespeichert). */
+  chargeOrderIds?: string[];
   /** Trinkgeld anbieten (Karte). Aus bei Teilzahlungen: die API bucht kein Trinkgeld. */
   allowTip?: boolean;
 }
@@ -170,6 +205,9 @@ export function PaySheet({
   persistKey,
   tokenTypes = [],
   testMode = false,
+  quoteError = null,
+  onRetryQuote,
+  chargeOrderIds,
   allowTip = true,
 }: PaySheetProps) {
   const t = useTranslations('pos.pay');
@@ -218,15 +256,47 @@ export function PaySheet({
         }
       : {};
 
+  /** Kennung des laufenden Versuchs: bleibt nach einem Fehler für den nächsten Versuch derselben Belastung. */
+  const pendingRequestId = useRef<string | null>(null);
+  const sumupStarted = useRef<{
+    total: number;
+    tip: number;
+    due: number;
+    orderIds?: string[];
+    tokens: Pick<PayResult, 'tokens' | 'tokenExcessAsTip' | 'tokenValue'>;
+  } | null>(null);
+
   const run = async (base: PayResult) => {
-    const result = base.tokens ? base : { ...base, ...tokenFields() };
+    const withTokens = base.tokens ? base : { ...base, ...tokenFields() };
+    // Wiederholung („Erneut speichern“): requestId und expectedTotal des
+    // ersten Versuchs bleiben. Sonst: Betrag der Anzeige, neue Kennung.
+    // Bestellungen und Betrag der Belastung werden mitgespeichert (`stampCharge`).
+    const withTotal: PayResult = stampCharge(
+      {
+        ...withTokens,
+        expectedTotal:
+          withTokens.expectedTotal ??
+          expectedTotalOf({ due: amount, tip: withTokens.tip, tokenValue: withTokens.tokenValue ?? 0 }),
+      },
+      { orderIds: chargeOrderIds, due: amount },
+    );
+    const result = withChargeRequestId(withTotal, pendingRequestId.current);
+    pendingRequestId.current = result.requestId ?? null;
     setBusy(true);
     try {
       await onPay(result);
+      pendingRequestId.current = null;
       setUnsaved(null);
       writeUnsaved(persistKey, null);
-    } catch {
-      if (result.method === 'sumup') {
+    } catch (error) {
+      if (payErrorAction(errorReason(error)) === 'abandon-retry') {
+        // Die Belastung ist schon gebucht (für andere Bestellungen): nicht
+        // noch einmal anbieten, weder „Erneut speichern“ noch neu kassieren.
+        pendingRequestId.current = null;
+        setUnsaved(null);
+        writeUnsaved(persistKey, null);
+        onClose();
+      } else if (result.method === 'sumup') {
         setUnsaved(result);
         writeUnsaved(persistKey, result);
       }
@@ -236,8 +306,34 @@ export function PaySheet({
   };
 
   const sumup = useSumupCheckout(({ transactionId }) => {
-    void run({ method: 'sumup', tip, transactionId });
+    // Was beim Start am Lesegerät belastet wurde, nicht der Stand bei Erfolg:
+    // während des Wartens kann sich Betrag oder Bestellungen ändern (Gastbestellung).
+    const started = sumupStarted.current;
+    void run(
+      started
+        ? {
+            method: 'sumup',
+            tip: started.tip,
+            transactionId,
+            expectedTotal: started.total,
+            payableDue: started.due,
+            ...(started.orderIds ? { orderIds: started.orderIds } : {}),
+            ...started.tokens,
+          }
+        : { method: 'sumup', tip, transactionId },
+    );
   });
+  /** Belastung am Lesegerät beginnt: Betrag, Trinkgeld, Marken und Bestellungen festhalten. */
+  const startSumup = () => {
+    sumupStarted.current = {
+      total: cardTotal,
+      tip,
+      due: amount,
+      orderIds: chargeOrderIds,
+      tokens: tokenFields(),
+    };
+    sumup.start(cardTotal);
+  };
   const setTokenCount = (id: string, count: number) => {
     setTokenCounts((prev) => ({ ...prev, [id]: Math.max(0, Math.min(999, count)) }));
     setExcessAsTip(false);
@@ -254,6 +350,7 @@ export function PaySheet({
     setManual(null);
     setManualValue('');
     setUnsaved(readUnsaved(persistKey));
+    pendingRequestId.current = null;
     setTokenCounts({});
     setExcessAsTip(false);
     drawerOpened.current = false;
@@ -287,7 +384,7 @@ export function PaySheet({
   const change = givenAmount - moneyDue;
   const quick = useMemo(() => quickAmounts(moneyDue), [moneyDue]);
   const roundUpTip = Math.max(0, Math.round((Math.ceil(moneyDue - 0.0001) - moneyDue) * 100) / 100);
-  /** Karte: Betrag + Trinkgeld — dieselbe Zahl in Anzeige und Lesegerät. */
+  /** Karte: Betrag + Trinkgeld — dieselbe Zahl in Anzeige, Lesegerät und expectedTotal. */
   const cardTotal = (toCents(moneyDue) + toCents(tip)) / 100;
   /** Eigenes Trinkgeld nicht auf dem Rundungsschritt (CHF 0.05): nichts starten. */
   const tipInvalid = customTip !== null && !parseCustomTip(customTip, currency).valid;
@@ -508,7 +605,7 @@ export function PaySheet({
         className="oe-grow"
         loading={busy || sumup.state === 'success'}
         disabled={disabled || tipInvalid}
-        onClick={() => sumup.start(cardTotal)}
+        onClick={startSumup}
       >
         {!(busy || sumup.state === 'success') && <Icon name="contactless" />}
         {sumup.state === 'failed' || sumup.state === 'cancelled'
@@ -539,7 +636,9 @@ export function PaySheet({
     right = (
       <Banner tone="danger" icon={<Icon name="alert" />} title={t('unsavedTitle')}>
         {t('unsavedText', {
-          amount: formatPrice(Math.max(0, amount - (unsaved.tokenValue ?? 0)) + unsaved.tip),
+          amount: formatPrice(
+            unsaved.expectedTotal ?? Math.max(0, amount - (unsaved.tokenValue ?? 0)) + unsaved.tip,
+          ),
           id: unsaved.transactionId ?? '-',
         })}
       </Banner>
@@ -864,6 +963,16 @@ export function PaySheet({
           )}
         </div>
         <div className="pos-pay__r">
+          {quoteError && !unsaved && (
+            <Banner tone="danger" icon={<Icon name="alert" />} title={quoteError}>
+              {onRetryQuote && (
+                <Button variant="secondary" size="sm" onClick={onRetryQuote}>
+                  <Icon name="refresh" />
+                  {t('quoteRetry')}
+                </Button>
+              )}
+            </Banner>
+          )}
           {right ??
             (amount > 0 && !method ? (
               <Banner tone="warn" icon={<Icon name="alert" />} title={t('cashlessNoMethodTitle')}>

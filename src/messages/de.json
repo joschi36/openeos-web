@@ -3959,7 +3959,10 @@
         "receipt_email_failed": "Beleg-Mail fehlgeschlagen",
         "hospitality_receipt_issued": "Bewirtungsbeleg {number} ausgestellt",
         "hospitality_receipt_output": "Bewirtungsbeleg ausgegeben",
-        "transferred": "Tisch übergeben von {from} an {to}"
+        "transferred": "Tisch übergeben von {from} an {to}",
+        "payment_total_mismatch": "Kartenzahlung mit abweichendem Betrag gebucht, zur Prüfung markiert",
+        "review_resolved": "Als geprüft markiert",
+        "payment_repeat_ignored": "Wiederholte Zahlung erkannt, nicht doppelt gebucht"
       },
       "optionWithout": "ohne {option}",
       "itemRefunded": "{count} erstattet",
@@ -4233,6 +4236,8 @@
       "splitPaidChange": "{amount} bezahlt · Rückgeld {change}",
       "tip": "Trinkgeld",
       "tipCustom": "Eigener Betrag",
+      "quoteFailed": "Der Betrag konnte nicht abgefragt werden. Ohne ihn lässt sich nicht kassieren.",
+      "quoteRetry": "Erneut abfragen",
       "tipCustomLabel": "Trinkgeld in {currency}",
       "tipNone": "Kein Trinkgeld",
       "tipRoundUp": "Aufrunden auf {amount}",
@@ -4558,7 +4563,8 @@
       "searchPlaceholder": "Nummer, Tisch oder Produkt",
       "dateFrom": "Von (Datum)",
       "dateTo": "Bis (Datum)",
-      "event": "Veranstaltung"
+      "event": "Veranstaltung",
+      "reviewRequired": "Zu prüfen"
     },
     "columns": {
       "orderNumber": "Bestellung",
@@ -4580,7 +4586,8 @@
       "orders": "Bestellungen",
       "revenue": "Umsatz",
       "average": "Ø Bon",
-      "pfand": "Pfand"
+      "pfand": "Pfand",
+      "reviewRequired": "Zu prüfen"
     },
     "detail": {
       "title": "Bestellung #{number}",
@@ -4594,6 +4601,17 @@
       "pfand": "Pfand",
       "tip": "Trinkgeld",
       "rounding": "Rundung",
+      "review": {
+        "title": "Zahlung prüfen",
+        "text": "Die Karte wurde mit einem anderen Betrag belastet als erwartet. Bitte Beleg und Abrechnung prüfen.",
+        "charged": "Belastet",
+        "expected": "Erwartet",
+        "due": "Fällig",
+        "note": "Notiz (optional)",
+        "resolve": "Geprüft",
+        "resolved": "Als geprüft markiert.",
+        "hint": "Zu prüfen: Karte mit abweichendem Betrag belastet"
+      },
       "total": "Gesamt",
       "tse": {
         "title": "Cloud-TSE",
@@ -4680,7 +4698,10 @@
         "receipt_email_failed": "Beleg-Mail fehlgeschlagen",
         "hospitality_receipt_issued": "Bewirtungsbeleg {number} ausgestellt",
         "hospitality_receipt_output": "Bewirtungsbeleg ausgegeben",
-        "transferred": "Tisch übergeben von {from} an {to}"
+        "transferred": "Tisch übergeben von {from} an {to}",
+        "payment_total_mismatch": "Kartenzahlung mit abweichendem Betrag gebucht, zur Prüfung markiert",
+        "review_resolved": "Als geprüft markiert",
+        "payment_repeat_ignored": "Wiederholte Zahlung erkannt, nicht doppelt gebucht"
       },
       "payments": "Zahlungen"
     },
@@ -5424,6 +5445,8 @@
     "PENDING_DEVICE_LIMIT_REACHED": "Gerade warten zu viele Geräte auf die Kopplung. Verknüpfe zuerst die wartenden Geräte oder versuche es später noch einmal.",
     "PASSWORD_INCORRECT": "Das Passwort ist falsch.",
     "PASSWORD_LOGIN_UNAVAILABLE": "Für dieses Konto ist kein Passwort gesetzt. Bitte melde dich per Anmeldelink an.",
+    "PAYABLE_TOTAL_MISMATCH": "Der Betrag hat sich geändert: zu zahlen sind jetzt {due} statt {expected}. Kassiere den neuen Betrag.",
+    "PAYMENT_TRANSACTION_ALREADY_BOOKED": "Diese Kartenzahlung ist schon gebucht und wurde nicht noch einmal gebucht. Lade die offenen Bestellungen neu und prüfe, was noch offen ist.",
     "PAYMENT_ALREADY_REFUNDED": "Die Zahlung wurde bereits erstattet.",
     "PAYMENT_AMOUNT_MISMATCH": "Der Betrag stimmt nicht überein. Erwartet: {expected}, erhalten: {received}.",
     "PAYMENT_EXCEEDS_REMAINING": "Der Zahlungsbetrag ({amount}) übersteigt den offenen Betrag ({remaining}).",

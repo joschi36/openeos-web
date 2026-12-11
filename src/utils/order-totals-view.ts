@@ -57,3 +57,23 @@ export function buildTotalRows(
   rows.push({ key: 'total', label: labels.total, value: format(input.total), strong: true });
   return rows;
 }
+
+/** `metadata.totalMismatch` der API: erwartet, fällig, belastet. */
+export interface ReviewMismatch {
+  expected: number | null;
+  due: number | null;
+  charged: number | null;
+}
+
+const numberOrNull = (value: unknown): number | null => {
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+
+/** Liest die Abweichung aus den Bestell-Metadaten; null, wenn keine Angaben da sind. */
+export function reviewMismatchOf(metadata: Record<string, unknown> | null | undefined): ReviewMismatch | null {
+  const raw = metadata?.totalMismatch;
+  if (!raw || typeof raw !== 'object') return null;
+  const m = raw as Record<string, unknown>;
+  return { expected: numberOrNull(m.expected), due: numberOrNull(m.due), charged: numberOrNull(m.charged) };
+}

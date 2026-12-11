@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { doneRounding, openRoundingOf } from '@/app/[locale]/device/pos/utils/checkout-money';
-import { buildTotalRows } from '@/utils/order-totals-view';
+import { buildTotalRows, reviewMismatchOf } from '@/utils/order-totals-view';
 
 const labels = {
   subtotal: 'Zwischensumme',
@@ -67,5 +67,14 @@ test.describe('order totals view', () => {
     expect(openRoundingOf({ response, local, localIds: ['a'], excludeId: 'new' })).toEqual([-0.01, 0.03]);
     // no response: fall back to the pre-payment open orders only
     expect(openRoundingOf({ response: [], local: [...local, { id: 'x', roundingAmount: 1 }], localIds: ['a'] })).toEqual([0.02]);
+  });
+
+  test('reviewMismatchOf reads the API totalMismatch shape', () => {
+    expect(
+      reviewMismatchOf({ reviewRequired: true, totalMismatch: { expected: 4, due: 4.3, charged: 4, batchId: 'b1' } }),
+    ).toEqual({ expected: 4, due: 4.3, charged: 4 });
+    expect(reviewMismatchOf({ reviewRequired: true })).toBeNull();
+    expect(reviewMismatchOf(undefined)).toBeNull();
+    expect(reviewMismatchOf({ totalMismatch: { due: 4.3 } })).toEqual({ expected: null, due: 4.3, charged: null });
   });
 });

@@ -3971,7 +3971,10 @@
         "receipt_email_failed": "Receipt e-mail failed",
         "hospitality_receipt_issued": "Hospitality receipt {number} issued",
         "hospitality_receipt_output": "Hospitality receipt handed out",
-        "transferred": "Table handed over from {from} to {to}"
+        "transferred": "Table handed over from {from} to {to}",
+        "payment_total_mismatch": "Card payment booked with a different amount, flagged for review",
+        "review_resolved": "Marked as reviewed",
+        "payment_repeat_ignored": "Repeated payment detected, not booked twice"
       },
       "optionWithout": "without {option}",
       "itemRefunded": "{count} refunded",
@@ -4245,6 +4248,8 @@
       "splitPaidChange": "{amount} paid · change {change}",
       "tip": "Tip",
       "tipCustom": "Custom amount",
+      "quoteFailed": "The amount could not be fetched. Without it nothing can be collected.",
+      "quoteRetry": "Fetch again",
       "tipCustomLabel": "Tip in {currency}",
       "tipNone": "No tip",
       "tipRoundUp": "Round up to {amount}",
@@ -4570,7 +4575,8 @@
       "searchPlaceholder": "Number, table or product",
       "dateFrom": "From (date)",
       "dateTo": "To (date)",
-      "event": "Event"
+      "event": "Event",
+      "reviewRequired": "Needs review"
     },
     "columns": {
       "orderNumber": "Order",
@@ -4592,7 +4598,8 @@
       "orders": "Orders",
       "revenue": "Revenue",
       "average": "Avg. order",
-      "pfand": "Deposit"
+      "pfand": "Deposit",
+      "reviewRequired": "Needs review"
     },
     "detail": {
       "title": "Order #{number}",
@@ -4606,6 +4613,17 @@
       "pfand": "Deposit",
       "tip": "Tip",
       "rounding": "Rounding",
+      "review": {
+        "title": "Review payment",
+        "text": "The card was charged a different amount than expected. Please check the receipt and the settlement.",
+        "charged": "Charged",
+        "expected": "Expected",
+        "due": "Due",
+        "note": "Note (optional)",
+        "resolve": "Reviewed",
+        "resolved": "Marked as reviewed.",
+        "hint": "Needs review: card charged with a different amount"
+      },
       "total": "Total",
       "tse": {
         "title": "Cloud TSE",
@@ -4692,7 +4710,10 @@
         "receipt_email_failed": "Receipt e-mail failed",
         "hospitality_receipt_issued": "Hospitality receipt {number} issued",
         "hospitality_receipt_output": "Hospitality receipt handed out",
-        "transferred": "Table handed over from {from} to {to}"
+        "transferred": "Table handed over from {from} to {to}",
+        "payment_total_mismatch": "Card payment booked with a different amount, flagged for review",
+        "review_resolved": "Marked as reviewed",
+        "payment_repeat_ignored": "Repeated payment detected, not booked twice"
       },
       "payments": "Payments"
     },
@@ -5436,6 +5457,8 @@
     "PENDING_DEVICE_LIMIT_REACHED": "Too many devices are waiting to be paired right now. Link the waiting devices first or try again later.",
     "PASSWORD_INCORRECT": "The password is incorrect.",
     "PASSWORD_LOGIN_UNAVAILABLE": "This account has no password. Please sign in with a sign-in link.",
+    "PAYABLE_TOTAL_MISMATCH": "The amount has changed: {due} is now due instead of {expected}. Collect the new amount.",
+    "PAYMENT_TRANSACTION_ALREADY_BOOKED": "This card payment is already booked and was not booked again. Reload the open orders and check what is still open.",
     "PAYMENT_ALREADY_REFUNDED": "The payment has already been refunded.",
     "PAYMENT_AMOUNT_MISMATCH": "The amount does not match. Expected: {expected}, received: {received}.",
     "PAYMENT_EXCEEDS_REMAINING": "The payment amount ({amount}) exceeds the outstanding amount ({remaining}).",
