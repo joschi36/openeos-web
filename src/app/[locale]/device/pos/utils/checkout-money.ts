@@ -126,9 +126,21 @@ export function tabDue(
  * Rabatt bei neuen Positionen plus offenen Bestellungen: die API verteilt von
  * der letzten Bestellung rückwärts, die neue ist die letzte — sie bekommt
  * zuerst (bis zum Warenwert), der Rest geht auf die offenen Bestellungen.
+ * Mit Rundung (Schritt > 0.01, CHF) ist der Anteil der neuen Positionen auf
+ * den Schritt abgerundet (Warenwert neben dem Schritt, alte Preise): so liegt
+ * auch der Rest für die offenen Bestellungen auf dem Schritt (der Rabatt ist
+ * es schon, `discountLimit`) und die Abfrage lehnt ihn nicht mit
+ * AMOUNT_NOT_ON_STEP ab. Ohne Angabe der Währung und für EUR wie bisher.
  */
-export function discountSplit(discount: number, goods: number, hasNewItems: boolean): { forNew: number; forOpen: number } {
-  const forNew = hasNewItems ? Math.min(discount, goods) : 0;
+export function discountSplit(
+  discount: number,
+  goods: number,
+  hasNewItems: boolean,
+  currency?: StepCurrency,
+): { forNew: number; forOpen: number } {
+  const stepCents = currency && currency.roundingStep > 0.01 ? toCents(currency.roundingStep) : 1;
+  const newCap = fromCents(Math.floor(Math.max(0, toCents(goods)) / stepCents) * stepCents);
+  const forNew = hasNewItems ? Math.min(discount, stepCents > 1 ? newCap : goods) : 0;
   return { forNew, forOpen: fromCents(toCents(discount) - toCents(forNew)) };
 }
 
@@ -156,7 +168,7 @@ export interface PayableInput {
  */
 export function payableDue(input: PayableInput): number | null {
   const hasOpen = input.hasOpen ?? input.quotedOpen !== null;
-  const { forNew } = discountSplit(input.discount, input.goods, input.hasNewItems);
+  const { forNew } = discountSplit(input.discount, input.goods, input.hasNewItems, input.currency);
   const fresh = input.hasNewItems
     ? checkoutDue({ goods: input.goods, pfand: input.pfand, discount: forNew }, input.currency).due
     : 0;
@@ -174,9 +186,10 @@ export function payableDue(input: PayableInput): number | null {
 export function quoteRequest(
   totals: { openOrderIds: string[]; discount: number; goods: number; hasNewItems: boolean },
   serverQuote: boolean,
+  currency: StepCurrency,
 ): BatchQuoteData | null {
   if (!serverQuote || totals.openOrderIds.length === 0) return null;
-  const { forOpen } = discountSplit(totals.discount, totals.goods, totals.hasNewItems);
+  const { forOpen } = discountSplit(totals.discount, totals.goods, totals.hasNewItems, currency);
   return { orderIds: totals.openOrderIds, ...(forOpen > 0 ? { discountAmount: forOpen } : {}) };
 }
 

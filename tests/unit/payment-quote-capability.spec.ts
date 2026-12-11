@@ -4,6 +4,7 @@ import {
   createAndPayFields,
   discountLimit,
   discountReachesOpenOrders,
+  discountSplit,
   payableState,
   prepareCharge,
   quoteRequest,
@@ -16,6 +17,7 @@ import { hasCapability } from '@/lib/api-capabilities';
 import { deviceApi } from '@/lib/api-client';
 import { deviceTablesApi } from '@/lib/device-tables-api';
 import { EUR_FALLBACK } from '@/lib/money/currencies';
+import { isOnStep } from '@/lib/money/rounding';
 import type { CurrencyDefinition } from '@/lib/money/types';
 import type { Order } from '@/types/order';
 import { orderReviewVisible } from '@/utils/order-history';
@@ -213,10 +215,10 @@ test.describe('quote of open orders', () => {
   const totals = { openOrderIds: ['o-1', 'o-2'], discount: 12, goods: 10, hasNewItems: true };
 
   test('without the capability nothing is requested', async () => {
-    expect(quoteRequest(totals, false)).toBeNull();
+    expect(quoteRequest(totals, false, EUR_FALLBACK)).toBeNull();
     const { calls, restore } = mockFetch();
     try {
-      const request = quoteRequest(totals, false);
+      const request = quoteRequest(totals, false, EUR_FALLBACK);
       if (request) await deviceApi.quoteOrders(request);
     } finally {
       restore();
@@ -225,11 +227,11 @@ test.describe('quote of open orders', () => {
   });
 
   test('with the capability: only with open orders, the discount rest goes into the quote', async () => {
-    expect(quoteRequest({ ...totals, openOrderIds: [] }, true)).toBeNull();
-    expect(quoteRequest({ ...totals, discount: 3 }, true)).toEqual({ orderIds: ['o-1', 'o-2'] });
+    expect(quoteRequest({ ...totals, openOrderIds: [] }, true, EUR_FALLBACK)).toBeNull();
+    expect(quoteRequest({ ...totals, discount: 3 }, true, EUR_FALLBACK)).toEqual({ orderIds: ['o-1', 'o-2'] });
     const { calls, restore } = mockFetch({ data: { orders: [], due: 7.35, tip: 0, tokenAmount: 0, currency: 'CHF' } });
     try {
-      const request = quoteRequest(totals, true);
+      const request = quoteRequest(totals, true, EUR_FALLBACK);
       if (request) await deviceApi.quoteOrders(request);
     } finally {
       restore();
@@ -329,13 +331,12 @@ test.describe('open orders with a discount', () => {
       discountAmount: 0,
     },
   ] as unknown as Order[]);
-  const goods = 4.35;
-  const totalsWith = (currency: CurrencyDefinition, serverQuote: boolean) => {
+  const totalsWith = (currency: CurrencyDefinition, serverQuote: boolean, goods = 4.35) => {
     const discount = Math.min(10, discountLimit(goods, bill.sentDiscountable, currency, serverQuote));
     return {
       discount,
       due: tabDue({ sentOpen: bill.sentOpen, goods, pfand: 0, discount }, currency, serverQuote),
-      request: quoteRequest({ openOrderIds: bill.openOrderIds, discount, goods, hasNewItems: true }, serverQuote),
+      request: quoteRequest({ openOrderIds: bill.openOrderIds, discount, goods, hasNewItems: true }, serverQuote, currency),
     };
   };
 
@@ -356,6 +357,30 @@ test.describe('open orders with a discount', () => {
     const withQuote = totalsWith(EUR_FALLBACK, true);
     expect(without).toEqual({ discount: 10, due: 1.7, request: null });
     expect({ ...withQuote, request: null }).toEqual(without);
+  });
+
+  test('CHF with the quote, new items off the step (old price 4.34): the quote body stays on the step', async () => {
+    const totals = totalsWith(CHF, true, 4.34);
+    // Rabatt auf 11.65 gedeckelt -> 10.00; neue Positionen 4.30 (abgerundet), Rest 5.70 in die Abfrage
+    expect(totals.discount).toBe(10);
+    expect(discountSplit(10, 4.34, true, CHF)).toEqual({ forNew: 4.3, forOpen: 5.7 });
+    expect(totals.request).toEqual({ orderIds: ['o-1'], discountAmount: 5.7 });
+    const { calls, restore } = mockFetch({ data: { orders: [], due: 1.65, tip: 0, tokenAmount: 0, currency: 'CHF' } });
+    try {
+      if (totals.request) await deviceApi.quoteOrders(totals.request);
+    } finally {
+      restore();
+    }
+    expect(calls).toHaveLength(1);
+    const body = bodyOf(calls[0]);
+    expect(body).toEqual({ orderIds: ['o-1'], discountAmount: 5.7 });
+    expect(isOnStep(body.discountAmount, CHF.roundingStep)).toBe(true);
+  });
+
+  test('EUR with the quote, the same goods: the new items take the discount to the cent, as before', () => {
+    expect(discountSplit(10, 4.34, true, EUR_FALLBACK)).toEqual({ forNew: 4.34, forOpen: 5.66 });
+    expect(discountSplit(10, 4.34, true, EUR_FALLBACK)).toEqual(discountSplit(10, 4.34, true));
+    expect(totalsWith(EUR_FALLBACK, true, 4.34).request).toEqual({ orderIds: ['o-1'], discountAmount: 5.66 });
   });
 });
 

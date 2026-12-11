@@ -43,7 +43,7 @@ export function usePayableDue({
   currency: CurrencyDefinition;
   serverQuote: boolean;
 }): PayableDue {
-  const request = quoteRequest(totals, serverQuote);
+  const request = quoteRequest(totals, serverQuote, currency);
   const quote = useQuery({
     queryKey: ['device-pay-quote', request?.orderIds ?? [], request?.discountAmount ?? 0],
     queryFn: () => deviceApi.quoteOrders(request!),

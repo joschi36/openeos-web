@@ -337,7 +337,7 @@ export function usePosCheckout({
               goods: totals.goods,
               pfand: totals.pfand,
               discount: hasOpen
-                ? discountSplit(totals.discount, totals.goods, totals.hasNewItems).forNew
+                ? discountSplit(totals.discount, totals.goods, totals.hasNewItems, currency).forNew
                 : totals.discount,
             },
             currency,
