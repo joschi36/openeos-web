@@ -49,6 +49,14 @@ test.describe('parsePriceInput', () => {
     expect(parsePriceInput('1,2,3x', CHF)).toBeNull();
   });
 
+  test('CHF rejects off-step amounts, accepts the 0.05 step', () => {
+    expect(parsePriceInput('4.33', CHF)).toBeNull();
+    expect(parsePriceInput('4.35', CHF)).toBe(4.35);
+    expect(checkPriceInput('4.33', CHF)).toEqual({ ok: false, error: 'notOnStep', value: 4.33 });
+    expect(checkPriceInput('abc', CHF)).toEqual({ ok: false, error: 'invalid' });
+    expect(checkPriceInput('4.35', CHF)).toEqual({ ok: true, value: 4.35 });
+  });
+
   test('ignores the currency label in front of or behind the amount', () => {
     expect(parsePriceInput('4,50 €', EUR_FALLBACK)).toBe(4.5);
     expect(parsePriceInput('€4.50', EUR_FALLBACK)).toBe(4.5);

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { useOrgCurrency } from '@/hooks/use-org-currency';
+import { formatMoney } from '@/lib/money/format-money';
 import { checkPriceInput, formatPriceInput } from '@/lib/money/price-input';
 import type { CurrencyDefinition } from '@/lib/money/types';
 
@@ -22,7 +23,7 @@ interface PriceInputProps {
  * Betragseingabe: ein Feld mit der Währung als Anhang.
  *
  * Es bleibt ein Textfeld, kein `type="number"`. Dessen Pfeile springen in
- * Ein-Cent-Schritten, das Mausrad verstellt versehentlich den Preis, und
+ * Ein-Cent-Schritten (CHF: 5 Rappen), das Mausrad verstellt versehentlich den Preis, und
  * je nach Tastatur wird mal Komma und mal Punkt akzeptiert. Hier gelten
  * beide.
  *
@@ -41,6 +42,7 @@ export function PriceInput({
   const currency = currencyProp ?? org;
   const t = useTranslations('apiErrors');
   const [text, setText] = useState(() => formatPriceInput(value, currency));
+  const [offStep, setOffStep] = useState(false);
   const [unreadable, setUnreadable] = useState(false);
   const [editing, setEditing] = useState(false);
 
@@ -65,22 +67,24 @@ export function PriceInput({
           type="text"
           inputMode="decimal"
           autoComplete="off"
-          className={`input${invalid || unreadable ? ' input--error' : ''}`}
+          className={`input${invalid || offStep || unreadable ? ' input--error' : ''}`}
           placeholder={placeholder ?? formatPriceInput(0, currency)}
           value={text}
+          data-step={currency.roundingStep}
           onFocus={() => setEditing(true)}
           onChange={(event) => {
             setText(event.target.value);
             const result = read(event.target.value);
+            setOffStep(!result.ok && result.error === 'notOnStep');
             setUnreadable(!result.ok && result.error === 'invalid');
             // Unlesbares meldet NaN, damit das Formular nicht mit 0 speichert.
-            onChange(result.ok ? result.value : Number.NaN);
+            onChange(result.ok || result.error === 'notOnStep' ? result.value : Number.NaN);
           }}
           onBlur={() => {
             setEditing(false);
             const result = read(text);
             // Unlesbares bleibt stehen und wird gemeldet, statt einen Preis vorzutäuschen.
-            if (result.ok) setText(formatPriceInput(result.value, currency));
+            if (result.ok || result.error === 'notOnStep') setText(formatPriceInput(result.value, currency));
             onBlur?.();
           }}
         />
@@ -89,6 +93,11 @@ export function PriceInput({
       {unreadable && (
         <span role="alert" className="auth-field__error">
           {t('AMOUNT_INVALID')}
+        </span>
+      )}
+      {offStep && (
+        <span role="alert" className="auth-field__error">
+          {t('AMOUNT_NOT_ON_STEP', { step: formatMoney(currency.roundingStep, currency) })}
         </span>
       )}
     </>

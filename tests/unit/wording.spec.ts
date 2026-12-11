@@ -115,9 +115,10 @@ test.describe('currency-neutral messages', () => {
     }
   });
 
-  test('amount labels use placeholders', () => {
+  test('amount labels and the step error use placeholders', () => {
     for (const lang of ['de', 'en'] as const) {
       const map = new Map(entries(lang));
+      expect(map.get('apiErrors.AMOUNT_NOT_ON_STEP')).toContain('{step}');
       expect(map.get('apiErrors.REFUND_EXCEEDS_PAYMENT')).toContain('{max}');
       expect(map.get('apiErrors.TOKEN_OVERPAYMENT')).toContain('{excess}');
       expect(map.get('apiErrors.TOKEN_AMOUNT_INSUFFICIENT')).toContain('{missing}');

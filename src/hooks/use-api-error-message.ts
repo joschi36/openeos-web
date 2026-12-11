@@ -46,6 +46,7 @@ const MONEY_PARAMS: Record<string, readonly string[]> = {
   REFUND_EXCEEDS_REFUNDABLE: ['max'],
   TOKEN_OVERPAYMENT: ['excess'],
   TOKEN_AMOUNT_INSUFFICIENT: ['missing'],
+  AMOUNT_NOT_ON_STEP: ['step'],
 };
 
 /** Formatiert einen Betrag in der Währung des Kontexts (Verwaltung: Organisation, Gerät: Gerätewährung). */
@@ -128,7 +129,7 @@ export function apiErrorMessage(
 /**
  * `(error, fallback?) => string` for the current locale.
  *
- * Beträge in der Meldung (`max`, `excess`, `missing`) formatiert
+ * Beträge in der Meldung (`max`, `excess`, `missing`, `step`) formatiert
  * `formatMoney`; ohne Angabe in der Währung der Organisation. Geräte-
  * Bildschirme reichen `useFormatPrice()` durch.
  */

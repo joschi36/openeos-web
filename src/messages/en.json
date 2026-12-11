@@ -3755,6 +3755,7 @@
       "pickedUpDone": "Order completed"
     },
     "splitPayment": {
+      "zeroPart": "For one order the selection does not yet amount to a payable sum (rounding). Select more items.",
       "title": "Split bill",
       "selectItems": "Select items",
       "selectedAmount": "Selected",
@@ -3924,6 +3925,7 @@
       "discount": "Discount",
       "pfand": "Deposit",
       "tip": "Tip",
+      "rounding": "Rounding",
       "total": "Total",
       "paid": "Paid",
       "refunded": "Refunded",
@@ -4301,6 +4303,7 @@
       "printFailed": "The receipt could not be printed.",
       "printed": "Printing receipt",
       "reprint": "Print receipt again",
+      "rounding": "Rounding",
       "sum": "Total",
       "testReceipt": "Test receipt",
       "tip": "Tip",
@@ -4602,6 +4605,7 @@
       "discount": "Discount",
       "pfand": "Deposit",
       "tip": "Tip",
+      "rounding": "Rounding",
       "total": "Total",
       "tse": {
         "title": "Cloud TSE",
@@ -5274,6 +5278,7 @@
     "AI_QUOTA_EXCEEDED": "The daily quota ({used} of {limit}) is used up – it resets tomorrow.",
     "ALREADY_MEMBER": "You are already a member of this organization.",
     "AMOUNT_INVALID": "The amount could not be read.",
+    "AMOUNT_NOT_ON_STEP": "The amount must be a multiple of {step}.",
     "API_TOKEN_ENDPOINT_NOT_ALLOWED": "This endpoint is not available for API tokens.",
     "API_TOKEN_EXPIRES_IN_PAST": "The expiry date must be in the future.",
     "API_TOKEN_INVALID": "The access token is invalid, expired or revoked.",
@@ -6442,6 +6447,7 @@
         "organization_name": "Organization Name",
         "organization_address": "Address",
         "organization_phone": "Phone",
+        "vat_number": "VAT number",
         "event_name": "Event",
         "order_number": "Order Number",
         "daily_number": "Daily Number",

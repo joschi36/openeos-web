@@ -3743,6 +3743,7 @@
       "pickedUpDone": "Bestellung abgeschlossen"
     },
     "splitPayment": {
+      "zeroPart": "Für eine Bestellung ergibt die Auswahl noch keinen Betrag (Rundung). Wähle weitere Artikel dazu.",
       "title": "Rechnung teilen",
       "selectItems": "Artikel auswählen",
       "selectedAmount": "Ausgewählt",
@@ -3912,6 +3913,7 @@
       "discount": "Rabatt",
       "pfand": "Pfand",
       "tip": "Trinkgeld",
+      "rounding": "Rundung",
       "total": "Gesamt",
       "paid": "Bezahlt",
       "refunded": "Erstattet",
@@ -4289,6 +4291,7 @@
       "printFailed": "Bon konnte nicht gedruckt werden.",
       "printed": "Bon wird gedruckt",
       "reprint": "Bon erneut drucken",
+      "rounding": "Rundung",
       "sum": "Summe",
       "testReceipt": "Testbon",
       "tip": "Trinkgeld",
@@ -4590,6 +4593,7 @@
       "discount": "Rabatt",
       "pfand": "Pfand",
       "tip": "Trinkgeld",
+      "rounding": "Rundung",
       "total": "Gesamt",
       "tse": {
         "title": "Cloud-TSE",
@@ -5262,6 +5266,7 @@
     "AI_QUOTA_EXCEEDED": "Das Tageskontingent ({used} von {limit}) ist aufgebraucht – morgen geht es weiter.",
     "ALREADY_MEMBER": "Du bist bereits Mitglied dieser Organisation.",
     "AMOUNT_INVALID": "Der Betrag ist nicht lesbar.",
+    "AMOUNT_NOT_ON_STEP": "Der Betrag muss ein Vielfaches von {step} sein.",
     "API_TOKEN_ENDPOINT_NOT_ALLOWED": "Dieser Endpunkt ist für API-Tokens nicht freigegeben.",
     "API_TOKEN_EXPIRES_IN_PAST": "Das Ablaufdatum muss in der Zukunft liegen.",
     "API_TOKEN_INVALID": "Der Zugang ist ungültig, abgelaufen oder widerrufen.",
@@ -6430,6 +6435,7 @@
         "organization_name": "Organisationsname",
         "organization_address": "Adresse",
         "organization_phone": "Telefon",
+        "vat_number": "MWST-Nummer",
         "event_name": "Veranstaltung",
         "order_number": "Bestellnummer",
         "daily_number": "Tagesnummer",

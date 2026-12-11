@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDeviceApiErrorMessage } from '@/hooks/use-api-error-message';
 import { notifyCustomerDisplayOrderCompleted } from '@/hooks/use-customer-display-broadcast';
+import { useDeviceCurrency } from '@/hooks/use-device-currency';
 import { useFormatPrice } from '@/hooks/use-format-price';
 import { deviceApi } from '@/lib/api-client';
 import { deviceTablesApi } from '@/lib/device-tables-api';
@@ -24,6 +25,8 @@ import type { PayResult } from '../components/pay-sheet';
 import { usePosToast } from '../components/pos-toast';
 import { billOf, contextId } from '../utils/tables';
 import { batchPaymentFields, cashChangeOf } from '../utils/pay-result';
+import { checkoutDue, doneRounding, discountSplit, openRoundingOf } from '../utils/checkout-money';
+import type { CurrencyDefinition } from '@/lib/money/types';
 import { reportTse } from './use-pos-tse';
 import type { TseReceiptView } from '@/types/tse';
 
@@ -54,7 +57,12 @@ interface CheckoutContext {
 }
 
 export interface CheckoutTotals {
-  /** Zu zahlen: offene Bestellungen + Warenkorb − Rabatt. */
+  /**
+   * Zu zahlen: offene Bestellungen + Warenkorb − Rabatt. Ohne offene
+   * Bestellungen der Betrag, den die API bucht (auf den Rundungsschritt der
+   * Währung gerundet). Mit offenen Bestellungen nur eine Schätzung aus den
+   * lokalen Daten: den Betrag nennt die Abfrage der API (`payableDue`).
+   */
   due: number;
   /** Netto-Pfand der ungesendeten Positionen. */
   pfand: number;
@@ -62,14 +70,24 @@ export interface CheckoutTotals {
   discount: number;
   sentOpen: number;
   openOrderIds: string[];
+  /** Warenwert der ungesendeten Positionen (ohne Pfand). */
+  goods: number;
+  hasNewItems: boolean;
 }
 
 /**
  * Summen fürs Kassieren (Spezifikation §5.2.3). Ohne gesendete Bestellungen
- * identisch mit `getPayableTotal()` des Warenkorbs; mit ihnen darf ein
- * Rabatt auch deren Positionen (ohne Pfand) mindern.
+ * `getPayableTotal()` des Warenkorbs (selbst ungerundet) auf den Rundungsschritt
+ * der Währung gerundet (CHF 0.05) — der Betrag, den die API bucht. Mit ihnen
+ * darf ein Rabatt auch deren Positionen (ohne Pfand) mindern; dann ist `due`
+ * nur eine Schätzung (siehe `due`).
  */
-export function checkoutTotals(cart: CartContents, chargePfand: boolean, sentOrders: Order[]): CheckoutTotals {
+export function checkoutTotals(
+  cart: CartContents,
+  chargePfand: boolean,
+  sentOrders: Order[],
+  currency: CurrencyDefinition,
+): CheckoutTotals {
   const bill = billOf(sentOrders);
   const itemsTotal = cartItemsTotal(cart.items);
   const pfand = chargePfand
@@ -77,8 +95,19 @@ export function checkoutTotals(cart: CartContents, chargePfand: boolean, sentOrd
     : 0;
   const requested = cart.appliedVouchers.reduce((sum, v) => sum + v.amount, 0);
   const discount = Math.min(requested, itemsTotal + bill.sentDiscountable);
-  const due = Math.max(0, Math.round((bill.sentOpen + itemsTotal + pfand - discount) * 100) / 100);
-  return { due, pfand, discount, sentOpen: bill.sentOpen, openOrderIds: bill.openOrderIds };
+  const hasOpen = bill.openOrderIds.length > 0;
+  const due = hasOpen
+    ? Math.max(0, Math.round((bill.sentOpen + itemsTotal + pfand - discount) * 100) / 100)
+    : checkoutDue({ goods: itemsTotal, pfand, discount }, currency).due;
+  return {
+    due,
+    pfand,
+    discount,
+    sentOpen: bill.sentOpen,
+    openOrderIds: bill.openOrderIds,
+    goods: itemsTotal,
+    hasNewItems: cart.items.length > 0,
+  };
 }
 
 export function errorReason(error: unknown): string | null {
@@ -136,6 +165,7 @@ export function usePosCheckout({
   const t = useTranslations('pos');
   const locale = useLocale();
   const formatPrice = useFormatPrice();
+  const currency = useDeviceCurrency();
   const queryClient = useQueryClient();
   const toast = usePosToast();
   const apiErrorMessage = useDeviceApiErrorMessage();
@@ -239,7 +269,7 @@ export function usePosCheckout({
   /** Kassieren des Kontexts; liefert die Daten für das Abschluss-Blatt. */
   const pay = async (result: PayResult): Promise<DoneInfo> => {
     const cart = useCartStore.getState();
-    const totals = checkoutTotals(cart, chargePfand, sentOrders);
+    const totals = checkoutTotals(cart, chargePfand, sentOrders, currency);
     const hasOpen = totals.openOrderIds.length > 0;
     const sentLines = sentOrders.flatMap((order) =>
       (order.items ?? [])
@@ -253,6 +283,25 @@ export function usePosCheckout({
           };
         }),
     );
+    // Rundung der neuen Positionen (lokale Schätzung wie die API; die Antwort
+    // ersetzt sie) und der mitbezahlten offenen Bestellungen.
+    const freshRounding =
+      cart.items.length > 0
+        ? checkoutDue(
+            {
+              goods: totals.goods,
+              pfand: totals.pfand,
+              discount: hasOpen
+                ? discountSplit(totals.discount, totals.goods, totals.hasNewItems).forNew
+                : totals.discount,
+            },
+            currency,
+          ).rounding
+        : 0;
+    // Stand vor der Zahlung; mit der Antwort einer Sammelzahlung ersetzt
+    // (die API rundet beim Verteilen eines Rabatts jede Bestellung neu).
+    const openRoundingBefore = openRoundingOf({ response: [], local: sentOrders, localIds: totals.openOrderIds });
+    let responseOrders: Order[] = [];
     const snapshot: DoneInfo = {
       orderIds: [],
       orderNumber: null,
@@ -272,6 +321,7 @@ export function usePosCheckout({
       ],
       pfand: totals.pfand,
       discount: totals.discount,
+      rounding: doneRounding({ fresh: freshRounding, open: openRoundingBefore }),
       time: new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
     };
 
@@ -321,6 +371,7 @@ export function usePosCheckout({
             orderIds: Array.from(new Set([...totals.openOrderIds, created.id])),
           });
           tseViews.push(...(batch.data?.payments ?? []).map((p) => p.tse));
+          responseOrders = batch.data?.orders ?? [];
         }
       } catch (error) {
         handleTableError(error);
@@ -333,6 +384,7 @@ export function usePosCheckout({
       try {
         const batch = await deviceTablesApi.payBatch({ ...payment, orderIds: totals.openOrderIds });
         tseViews.push(...(batch.data?.payments ?? []).map((p) => p.tse));
+        responseOrders = batch.data?.orders ?? [];
       } catch (error) {
         failed(error);
         throw error;
@@ -348,6 +400,19 @@ export function usePosCheckout({
     const single = orderIds.length === 1;
     return {
       ...snapshot,
+      // Gebuchte Rundung aus der Antwort (Anlage mit Zahlung bzw. Sammelzahlung).
+      rounding: doneRounding({
+        fresh: freshRounding,
+        booked: created?.roundingAmount,
+        // Mit Antwort einer Sammelzahlung deren Werte; bei „Anlegen mit Zahlung
+        // plus offene Bestellungen“ bleibt es der Stand vor der Zahlung (Schätzung).
+        open: openRoundingOf({
+          response: responseOrders,
+          local: sentOrders,
+          localIds: totals.openOrderIds,
+          excludeId: created?.id,
+        }),
+      }),
       tse: reportTse(tseViews),
       orderIds,
       orderNumber: single ? (number ?? sentOrders.find((o) => o.id === orderIds[0])?.orderNumber ?? null) : null,
