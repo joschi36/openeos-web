@@ -77,3 +77,13 @@ export function reviewMismatchOf(metadata: Record<string, unknown> | null | unde
   const m = raw as Record<string, unknown>;
   return { expected: numberOrNull(m.expected), due: numberOrNull(m.due), charged: numberOrNull(m.charged) };
 }
+
+/**
+ * Text des Prüfhinweises: mit erwartetem Betrag „Karte abweichend belastet“;
+ * ohne (`expected: null`, die API markiert dann nur einen Betrag neben dem
+ * Rundungsschritt, z. B. Trinkgeld oder Rabatt, belastet = fällig) ein
+ * neutraler Text.
+ */
+export function reviewTextKey(mismatch: ReviewMismatch | null): 'text' | 'textOffStep' {
+  return mismatch && mismatch.expected === null ? 'textOffStep' : 'text';
+}

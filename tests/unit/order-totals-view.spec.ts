@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 
+import de from '../../src/messages/de.json';
+import en from '../../src/messages/en.json';
 import { doneRounding, openRoundingOf } from '@/app/[locale]/device/pos/utils/checkout-money';
-import { buildTotalRows, reviewMismatchOf } from '@/utils/order-totals-view';
+import { buildTotalRows, reviewMismatchOf, reviewTextKey } from '@/utils/order-totals-view';
 
 const labels = {
   subtotal: 'Zwischensumme',
@@ -76,5 +78,20 @@ test.describe('order totals view', () => {
     expect(reviewMismatchOf({ reviewRequired: true })).toBeNull();
     expect(reviewMismatchOf(undefined)).toBeNull();
     expect(reviewMismatchOf({ totalMismatch: { due: 4.3 } })).toEqual({ expected: null, due: 4.3, charged: null });
+  });
+
+  test('review text: card charged differently with an expected amount, neutral when only a step amount was flagged', () => {
+    expect(reviewTextKey(reviewMismatchOf({ totalMismatch: { expected: 4, due: 4.3, charged: 4 } }))).toBe('text');
+    // nur Trinkgeld/Rabatt neben dem Schritt: kein erwarteter Betrag, belastet = fällig
+    expect(reviewTextKey(reviewMismatchOf({ totalMismatch: { expected: null, due: 4.3, charged: 4.3 } }))).toBe(
+      'textOffStep',
+    );
+    expect(reviewTextKey(null)).toBe('text');
+    for (const messages of [de, en]) {
+      const review = messages.orders.detail.review as Record<string, string>;
+      expect(review.text.length).toBeGreaterThan(10);
+      expect(review.textOffStep.length).toBeGreaterThan(10);
+      expect(review.textOffStep).not.toBe(review.text);
+    }
   });
 });

@@ -4604,6 +4604,7 @@
       "review": {
         "title": "Zahlung prüfen",
         "text": "Die Karte wurde mit einem anderen Betrag belastet als erwartet. Bitte Beleg und Abrechnung prüfen.",
+        "textOffStep": "Diese Zahlung wurde gebucht und zur Prüfung markiert: ein Betrag (z. B. Trinkgeld oder Rabatt) lag nicht auf dem Rundungsschritt. Bitte Beleg und Abrechnung prüfen.",
         "charged": "Belastet",
         "expected": "Erwartet",
         "due": "Fällig",

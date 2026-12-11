@@ -15,7 +15,7 @@ import { getOrderChannel, type Order, type OrderChannel, type OrderItemStatus } 
 import type { OrderDetail, OrderDisplayStatus } from '@/types/order-history';
 import { cancellableQuantity, paymentIcon, paymentKey } from '@/utils/order-history';
 import type { RefundPreset } from '@/utils/refund-form';
-import { buildTotalRows, reviewMismatchOf } from '@/utils/order-totals-view';
+import { buildTotalRows, reviewMismatchOf, reviewTextKey } from '@/utils/order-totals-view';
 
 import { TseReceiptBlock } from '@/components/tse/tse-receipt-block';
 import { useOrderTse } from '@/hooks/use-tse';
@@ -198,7 +198,7 @@ export function OrderDetailModal({ order, creatorLabel, orderOnly = false, onClo
                   <Icon name="alert" size={16} />
                   {t('orders.detail.review.title')}
                 </div>
-                <div style={{ fontSize: 13 }}>{t('orders.detail.review.text')}</div>
+                <div style={{ fontSize: 13 }}>{t(`orders.detail.review.${reviewTextKey(mismatch)}`)}</div>
                 {mismatch && (
                   <div className="mono" style={{ fontSize: 13, display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}>
                     {mismatch.charged !== null && (

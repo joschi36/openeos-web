@@ -4616,6 +4616,7 @@
       "review": {
         "title": "Review payment",
         "text": "The card was charged a different amount than expected. Please check the receipt and the settlement.",
+        "textOffStep": "This payment was booked and flagged for review: an amount (e.g. tip or discount) was not on the rounding step. Please check the receipt and the settlement.",
         "charged": "Charged",
         "expected": "Expected",
         "due": "Due",
