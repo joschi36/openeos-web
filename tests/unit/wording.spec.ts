@@ -127,7 +127,7 @@ test.describe('currency-neutral messages', () => {
 });
 
 /*
- * Schweizer Texte nennen keine festen Sätze (Befund 4): sie kommen als
+ * Schweizer Texte nennen keine festen Sätze: sie kommen als
  * `{rates}`/`{rate}` von der API und stimmen so auch nach einer Satzänderung.
  */
 test.describe('Swiss texts without fixed VAT rates', () => {

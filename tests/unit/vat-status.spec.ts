@@ -145,7 +145,7 @@ test.describe('Steuerstatus-Dialog: Texte je Land', () => {
   });
 
   test('{rates} is filled from the country rates, formatted per country', () => {
-    // Österreich (Befund 3: „10 % oder 20 %“), wie bisher nach der Sprache.
+    // Österreich: „10 % oder 20 %“, wie bisher nach der Sprache formatiert.
     expect(vatRatesText(vatDialogRates({ capable: false, apiRates: undefined, country: 'AT' }), 'de')).toBe('10 % oder 20 %');
     expect(vatRatesText(vatDialogRates({ capable: false, apiRates: undefined, country: 'DE' }), 'de')).toBe('7 % oder 19 %');
     // Bestand ohne Land: Deutschland, wie bisher.

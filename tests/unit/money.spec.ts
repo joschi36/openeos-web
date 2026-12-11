@@ -52,7 +52,7 @@ test.describe('currencyFromOrg', () => {
 
 /*
  * Geraeteansichten (useFormatPrice): Euro folgt der Sprache der Oberflaeche
- * wie seit 3122c4d, nur andere Waehrungen nach ihrem Deskriptor (Befund 2).
+ * wie seit 3122c4d, nur andere Waehrungen nach ihrem Deskriptor.
  */
 test.describe('formatDevicePrice', () => {
   test('EUR follows the UI language, as before', () => {

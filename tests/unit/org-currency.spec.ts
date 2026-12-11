@@ -65,7 +65,7 @@ test.describe('Org currency follows the country', () => {
 });
 
 /*
- * Befund 1 der API (#224): keine andere Währung als EUR für deutsche
+ * Wie die API: keine andere Währung als EUR für deutsche
  * Organisationen, nach Geldbewegung nur mit ausdrücklicher Bestätigung.
  */
 test.describe('Currency override (support)', () => {

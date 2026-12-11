@@ -69,7 +69,7 @@ test.describe('tax details', () => {
     expect(isValidVatId('CHE-123.456.789 IVA', 'CH')).toBe(true);
     expect(isValidVatId('che-123.456.789mwst', 'CH')).toBe(true);
     expect(isValidVatId('CHE-123.456.789 VAT', 'CH')).toBe(false);
-    // Ohne Zusatz (so haben viele Vereine sie gespeichert): gültig, gilt als MWST (Befund 5).
+    // Ohne Zusatz (so haben viele Vereine sie gespeichert): gültig, gilt als MWST.
     expect(isValidVatId('CHE-123.456.789', 'CH')).toBe(true);
     expect(isValidVatId('che123456789', 'CH')).toBe(true);
     expect(isValidVatId('CHE-123.456.78', 'CH')).toBe(false);

@@ -14,7 +14,7 @@ import {
 import { ApiException } from '@/types/api';
 
 /*
- * Fähigkeiten der API (Befund 1 aus #212): ohne `capabilities` an der
+ * Fähigkeiten der API: ohne `capabilities` an der
  * Organisation (ältere API) schickt die Oberfläche keine neuen Felder und
  * ruft keine neuen Endpunkte auf — sie verhält sich wie vorher.
  */
