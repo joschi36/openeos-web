@@ -7,6 +7,7 @@ import type { TaxRateOption } from '@/lib/money/types';
 import {
   defaultPfandVatRate,
   defaultProductTaxRate,
+  formatRateNumber,
   pfandRateOptions,
   pfandSendsVatRate,
   productRateOptions,
@@ -98,12 +99,27 @@ test.describe('several reduced rates (BE, FR, HU, SE, SK)', () => {
 
   test('rate labels print the rate, locale-formatted, so two reduced rates stay distinct', () => {
     for (const lang of ['de', 'en'] as const) {
-      for (const tree of ['products.form.taxRate', 'pfand.form.vatRateOptions']) {
-        for (const key of ['standard', 'reduced']) {
-          expect(read(messages(lang), `${tree}.${key}`), `${lang} ${tree}.${key}`).toContain('{rate, number}');
-        }
+      for (const key of ['standard', 'reduced']) {
+        expect(read(messages(lang), `pfand.form.vatRateOptions.${key}`), `${lang} pfand ${key}`).toContain('{rate, number}');
       }
-      expect(read(messages(lang), 'products.form.taxRate.special')).toContain('{rate, number}');
+      // Produktformular: der Satz kommt vorformatiert (formatRateNumber), damit die Schweiz „8.1“ zeigt.
+      for (const key of ['standard', 'reduced', 'special']) {
+        expect(read(messages(lang), `products.form.taxRate.${key}`), `${lang} ${key}`).toContain('{rate}');
+      }
+    }
+  });
+
+  test('product rate labels: Swiss organizations see 8.1 %, others as before', () => {
+    const label = (lang: 'de' | 'en', key: string, rate: string) =>
+      (read(messages(lang), `products.form.taxRate.${key}`) ?? '').replace('{rate}', rate);
+    expect(label('de', 'standard', formatRateNumber(8.1, 'de', 'CH'))).toBe('8.1 % (Regelsatz)');
+    expect(label('en', 'reduced', formatRateNumber(2.6, 'en', 'CH'))).toBe('2.6% (reduced)');
+    expect(label('de', 'standard', formatRateNumber(19, 'de', 'DE'))).toBe('19 % (Regelsatz)');
+    expect(label('de', 'reduced', formatRateNumber(7, 'de', 'DE'))).toBe('7 % (ermäßigt)');
+    expect(label('en', 'standard', formatRateNumber(19, 'en', null))).toBe('19% (standard)');
+    // Wie vorher `{rate, number}` in der Sprache der Oberfläche.
+    for (const [lang, rate] of [['de', 5.5], ['en', 5.5], ['de', 25.5], ['en', 13.5]] as const) {
+      expect(formatRateNumber(rate, lang, 'FI')).toBe(new Intl.NumberFormat(lang).format(rate));
     }
   });
 });

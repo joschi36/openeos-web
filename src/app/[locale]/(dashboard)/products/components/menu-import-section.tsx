@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 import '@/styles/assistant.css';
 import { parsePosIcon } from '@/utils/product-icon';
@@ -43,6 +43,7 @@ import {
   menuImportPending,
 } from '@/lib/menu-import';
 import { productRateOptions } from '@/lib/tax-rate-options';
+import { formatRate } from '@/lib/token-admin';
 
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -89,7 +90,8 @@ export function MenuImportSection({ eventId, onClose, onWideChange }: MenuImport
   const t = useTranslations('products.menuImport');
   const tCommon = useTranslations('common');
   const apiErrorMessage = useApiErrorMessage();
-  const { formatCurrency, formatNumber } = useLocaleFormat();
+  const { formatCurrency } = useLocaleFormat();
+  const uiLocale = useLocale();
   const { currency } = useOrgCurrency();
   const baseId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -510,11 +512,11 @@ export function MenuImportSection({ eventId, onClose, onWideChange }: MenuImport
     >
       {taxRates.map((option) => (
         <option key={option.rate} value={option.rate}>
-          {formatNumber(option.rate)} %
+          {formatRate(option.rate, uiLocale, currentOrganization?.organization?.country)}
         </option>
       ))}
       {!taxRates.some((option) => option.rate === row.taxRate) && (
-        <option value={row.taxRate}>{formatNumber(row.taxRate)} %</option>
+        <option value={row.taxRate}>{formatRate(row.taxRate, uiLocale, currentOrganization?.organization?.country)}</option>
       )}
     </select>
   );

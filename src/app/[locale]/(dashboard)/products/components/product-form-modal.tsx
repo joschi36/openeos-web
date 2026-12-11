@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useLocaleFormat } from '@/hooks/use-locale-format';
 import { useOrgCurrency } from '@/hooks/use-org-currency';
 import { Controller, useForm } from 'react-hook-form';
@@ -32,7 +32,7 @@ import { AiSuggestionLabel } from '@/components/shared/ai-suggestion-label';
 import { hasModelSuggestion } from '@/lib/assistant';
 import { PriceInput } from '@/components/shared/price-input';
 import { useTaxRates } from '@/hooks/use-tax-rates';
-import { defaultProductTaxRate, productRateOptions } from '@/lib/tax-rate-options';
+import { defaultProductTaxRate, formatRateNumber, productRateOptions } from '@/lib/tax-rate-options';
 import { parsePosIcon } from '@/utils/product-icon';
 import '@/styles/assistant.css';
 
@@ -85,6 +85,7 @@ export function ProductFormModal({ isOpen, eventId, product, onClose }: ProductF
   const createProduct = useCreateProduct();
   const updateProduct = useUpdateProduct();
   const currentOrganization = useAuthStore((state) => state.currentOrganization);
+  const uiLocale = useLocale();
   const organizationId = currentOrganization?.organizationId || '';
 
   /* Welche Steuersätze zur Auswahl stehen, hängt an der Organisation:
@@ -548,7 +549,10 @@ export function ProductFormModal({ isOpen, eventId, product, onClose }: ProductF
                       >
                         {taxRates.map((option) => (
                           <option key={option.rate} value={option.rate}>
-                            {t(`form.taxRate.${option.labelKey}`, { rate: option.rate })}
+                            {t(`form.taxRate.${option.labelKey}`, {
+                              // Schweiz: „8.1 %“, sonst nach der Sprache wie bisher.
+                              rate: formatRateNumber(option.rate, uiLocale, currentOrganization?.organization?.country),
+                            })}
                           </option>
                         ))}
                       </select>

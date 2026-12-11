@@ -16,7 +16,7 @@
 import type { OperatingModeView } from '@/lib/operating-mode';
 import type { TaxRateOption } from '@/lib/money/types';
 import { ApiException } from '@/types/api';
-import { toIntlLocale } from '@/utils/format';
+import { formatRateNumber } from '@/lib/tax-rate-options';
 import type { VatReport } from '@/types/report';
 import type {
   TokenFigures,
@@ -286,10 +286,7 @@ export function tokenTypePayload(values: TokenTypeFormValues): TokenTypeInput {
  * (`country` CH) schreiben schweizerisch: „8.1 %“.
  */
 export function formatRate(rate: number, locale: string, country?: string | null): string {
-  const swiss = (country ?? '').trim().toUpperCase() === 'CH';
-  const tag = swiss ? toIntlLocale(locale, 'CH') : locale === 'en' ? 'en-US' : 'de-DE';
-  const text = new Intl.NumberFormat(tag, { maximumFractionDigits: 2 }).format(rate);
-  return `${text} %`;
+  return `${formatRateNumber(rate, locale, country)} %`;
 }
 
 /**

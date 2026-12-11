@@ -1,5 +1,17 @@
 import { countryTaxRates, pfandVatRateOptions, taxRatesFor } from '@/lib/legacy-tax-rates';
 import type { TaxRateOption } from '@/lib/money/types';
+import { toIntlLocale } from '@/utils/format';
+
+/**
+ * Satz als Zahl ohne „%“ für Beschriftungen: nach der Sprache der Oberfläche
+ * (`locale` wie von next-intl: „19“, „5,5“ / „5.5“), Schweizer Organisationen
+ * (`country` CH) schweizerisch („8.1“).
+ */
+export function formatRateNumber(rate: number, locale: string, country?: string | null): string {
+  const swiss = (country ?? '').trim().toUpperCase() === 'CH';
+  const tag = swiss ? toIntlLocale(locale, 'CH') : locale === 'en' ? 'en-US' : 'de-DE';
+  return new Intl.NumberFormat(tag, { maximumFractionDigits: 2 }).format(rate);
+}
 
 /**
  * Sätze für die Auswahl im Produktformular. Der Sondersatz (CH 3,8 %,

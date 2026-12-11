@@ -2071,12 +2071,12 @@
       },
       "taxRate": {
         "label": "Mehrwertsteuer",
-        "standard": "{rate, number} % (Regelsatz)",
-        "reduced": "{rate, number} % (ermäßigt)",
+        "standard": "{rate} % (Regelsatz)",
+        "reduced": "{rate} % (ermäßigt)",
         "zero": "0 % (steuerfrei, Kleinunternehmer)",
         "exemptHint": "Die Organisation weist keine Umsatzsteuer aus. Umstellbar in den Organisationseinstellungen.",
         "zeroNotTaxable": "0 % (nicht steuerbar)",
-        "special": "{rate, number} % (Sondersatz)",
+        "special": "{rate} % (Sondersatz)",
         "exempt": "Von der Steuer ausgenommen"
       },
       "defaultStockUnit": "Stück",
