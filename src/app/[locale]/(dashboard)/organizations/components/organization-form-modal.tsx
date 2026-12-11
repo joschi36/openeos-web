@@ -10,7 +10,7 @@ import { useAdminUpdateOrganization, useCreateOrganization } from '@/hooks/use-o
 import { useDeployment } from '@/components/providers/setup-provider';
 import { DialogCloseButton } from '@/components/shared/dialog-close-button';
 import type { Organization } from '@/types';
-import { CURRENCIES, LOCALES, TIMEZONES, allowedCurrencies, currencyLabel, defaultCurrency } from '@/config/org-options';
+import { LOCALES, TIMEZONES, allowedCurrencies, currencyLabel, currencySelectOptions, defaultCurrency } from '@/config/org-options';
 import { SettingToggle } from '@/components/shared/setting-toggle';
 import { CountrySelect } from '@/components/shared/country-select';
 
@@ -98,9 +98,9 @@ export function OrganizationFormModal({ isOpen, organization, onClose }: Organiz
   // bleibt die bisherige Währung sichtbar, falls sie nicht (mehr) zulässig ist,
   // damit sie nicht unbemerkt umgestellt wird.
   const allowed = allowedCurrencies(country);
-  const currencyOptions = CURRENCIES.filter(
-    (o) => allowed.includes(o.value) || (isEditing && o.value === organization?.settings?.currency),
-  );
+  const currencyOptions = isEditing
+    ? currencySelectOptions(allowed, organization?.settings?.currency)
+    : currencySelectOptions([currency]);
 
   useEffect(() => {
     if (isEditing) return;
@@ -235,7 +235,7 @@ export function OrganizationFormModal({ isOpen, organization, onClose }: Organiz
                       onChange={field.onChange}
                       disabled={!isEditing || currencyOptions.length <= 1}
                     >
-                      {(isEditing ? currencyOptions : CURRENCIES.filter((o) => o.value === currency)).map((o) => (
+                      {currencyOptions.map((o) => (
                         <option key={o.value} value={o.value}>{currencyLabel(o, uiLocale)}</option>
                       ))}
                     </select>

@@ -53,6 +53,17 @@ export function countryChangeCurrencyField(
   };
 }
 
+/**
+ * Optionen einer Währungsauswahl: die Codes aus `CURRENCIES` in deren
+ * Reihenfolge, dazu die gespeicherte Währung. Steht sie nicht in der Liste
+ * (z. B. USD aus älteren Daten), erscheint sie mit ihrem Code — sonst zeigte
+ * die Auswahl stillschweigend die erste Option („€ Euro“) an.
+ */
+export function currencySelectOptions(codes: readonly string[], current?: string | null): Option[] {
+  const options = CURRENCIES.filter((o) => codes.includes(o.value) || o.value === current);
+  return current && !CURRENCIES.some((o) => o.value === current) ? [...options, { value: current, label: current }] : options;
+}
+
 /** Die Währung, die ein Land vorgibt (erste zulässige). */
 export function defaultCurrency(country: string | null | undefined): string {
   return allowedCurrencies(country)[0];

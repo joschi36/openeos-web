@@ -14,11 +14,11 @@ import { adminOrganizationKeys } from '@/hooks/use-organizations';
 import { adminApi } from '@/lib/api-client';
 import {
   CURRENCIES,
-  REGISTRY_CURRENCY_CODES,
   countryChangeBody,
   countryChangeCurrencyField,
   currencyLabel,
   currencyOverrideBody,
+  currencySelectOptions,
   isCurrencyLockedError,
   overrideCurrencies,
 } from '@/config/org-options';
@@ -394,11 +394,7 @@ export function OperatingModeModal({ organization, onClose }: OperatingModeModal
             <label className="auth-field" style={{ margin: 0 }}>
               <span>{t('newCurrency')}</span>
               <select className="select" value={currencyOverride} onChange={(e) => setCurrencyOverride(e.target.value)}>
-                {CURRENCIES.filter(
-                  (o) =>
-                    REGISTRY_CURRENCY_CODES.includes(o.value) &&
-                    (overrideOptions.includes(o.value) || o.value === currentCurrency),
-                ).map((o) => (
+                {currencySelectOptions(overrideOptions, currentCurrency).map((o) => (
                   <option key={o.value} value={o.value}>{currencyLabel(o, locale)}</option>
                 ))}
               </select>

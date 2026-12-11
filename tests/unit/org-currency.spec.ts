@@ -7,6 +7,7 @@ import {
   countryChangeBody,
   countryChangeCurrencyField,
   currencyOverrideBody,
+  currencySelectOptions,
   defaultCurrency,
   isCurrencyLockedError,
   overrideCurrencies,
@@ -108,5 +109,24 @@ test.describe('Currency override (support)', () => {
     for (const messages of [de, en]) {
       expect(messages.organizations.operatingMode.confirmMoneyMoved).toContain('{currency}');
     }
+  });
+});
+
+test.describe('Currency select options', () => {
+  test('only the listed codes, in registry order', () => {
+    expect(currencySelectOptions(['CHF', 'EUR']).map((o) => o.value)).toEqual(['EUR', 'CHF']);
+    expect(currencySelectOptions(['EUR'], 'EUR').map((o) => o.value)).toEqual(['EUR']);
+  });
+
+  test('a stored registry currency outside the allowed codes stays visible', () => {
+    expect(currencySelectOptions(['EUR'], 'CHF').map((o) => o.value)).toEqual(['EUR', 'CHF']);
+  });
+
+  test('a stored currency outside the registry (e.g. USD) is shown with its code, not as Euro', () => {
+    expect(currencySelectOptions(['EUR'], 'USD')).toEqual([
+      { value: 'EUR', label: '€ Euro' },
+      { value: 'USD', label: 'USD' },
+    ]);
+    expect(currencySelectOptions(['EUR', 'CHF'], 'USD').map((o) => o.value)).toEqual(['EUR', 'CHF', 'USD']);
   });
 });
