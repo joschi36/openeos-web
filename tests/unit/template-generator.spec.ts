@@ -146,6 +146,9 @@ test.describe('Designer-Beleg: Euro unveraendert', () => {
   test('Euro: keine MWST-Nummer in Palette, Standardbeleg und Vorlage', () => {
     expect(paletteItemsFor(EUR_FALLBACK).some((p) => p.field === 'vat_number')).toBe(false);
     expect(paletteItemsFor(EUR_FALLBACK)).toEqual(PALETTE_ITEMS.filter((p) => p.field !== 'vat_number'));
+    // Summe: Euro-Symbol wie bisher, sonst neutral
+    expect(paletteItemsFor(EUR_FALLBACK).find((p) => p.field === 'total')?.icon).toBe('currency-euro');
+    expect(paletteItemsFor(CHF).find((p) => p.field === 'total')?.icon).toBe('bank-note');
     expect(getDefaultElements('receipt', EUR_FALLBACK).some((e) => e.field === 'vat_number')).toBe(false);
     expect(getDefaultElements('receipt', CHF).some((e) => e.field === 'vat_number')).toBe(true);
     const eur = generateTemplate({ paperWidth: 80, elements: getDefaultElements('receipt', CHF) }, EUR_FALLBACK);

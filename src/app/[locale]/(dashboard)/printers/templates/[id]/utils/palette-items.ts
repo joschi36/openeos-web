@@ -40,7 +40,7 @@ export const PALETTE_ITEMS: PaletteItem[] = [
   { type: 'field', field: 'subtotal', labelKey: 'fields.subtotal', icon: 'calculator', category: 'payment' },
   { type: 'field', field: 'tax', labelKey: 'fields.tax', icon: 'receipt', category: 'payment' },
   { type: 'field', field: 'pfand', labelKey: 'fields.pfand', icon: 'coins', category: 'payment' },
-  { type: 'field', field: 'total', labelKey: 'fields.total', icon: 'bank-note', category: 'payment' },
+  { type: 'field', field: 'total', labelKey: 'fields.total', icon: 'currency-euro', category: 'payment' },
   { type: 'field', field: 'payment_method', labelKey: 'fields.payment_method', icon: 'credit-card', category: 'payment' },
   { type: 'field', field: 'paid_amount', labelKey: 'fields.paid_amount', icon: 'bank-note', category: 'payment' },
   { type: 'field', field: 'change', labelKey: 'fields.change', icon: 'coins', category: 'payment' },
@@ -50,10 +50,13 @@ export const PALETTE_ITEMS: PaletteItem[] = [
   { type: 'field', field: 'barcode', labelKey: 'fields.barcode', icon: 'barcode', category: 'other' },
 ];
 
-/** Palette der Organisation: die MWST-Nummer nur im waehrungsfaehigen Beleg (nicht Euro). */
+/**
+ * Palette der Organisation: Euro wie bisher (ohne MWST-Nummer, Summe mit
+ * Euro-Symbol); andere Waehrungen mit MWST-Nummer und neutralem Symbol.
+ */
 export function paletteItemsFor(currency: Pick<CurrencyDefinition, 'code'>): PaletteItem[] {
-  const vatNumber = currencyAwareReceipt(currency);
-  return PALETTE_ITEMS.filter((item) => item.field !== 'vat_number' || vatNumber);
+  if (!currencyAwareReceipt(currency)) return PALETTE_ITEMS.filter((item) => item.field !== 'vat_number');
+  return PALETTE_ITEMS.map((item) => (item.field === 'total' ? { ...item, icon: 'bank-note' } : item));
 }
 
 export const PALETTE_CATEGORIES = [
