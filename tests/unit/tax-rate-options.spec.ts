@@ -187,7 +187,9 @@ test.describe('token kind help texts', () => {
       const form = (messages(lang).tokens as Messages).form;
       const text = read(form, keys.single.text) ?? '';
       expect(text).not.toMatch(/alkoholfrei|non-alcoholic/i);
-      expect(text).toMatch(/8[,.]1/);
+      // Der Satz kommt von der API (Befund 4), nicht fest im Text.
+      expect(text).toContain('{rate}');
+      expect(text).not.toMatch(/8[,.]1/);
     }
   });
 

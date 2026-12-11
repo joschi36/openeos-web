@@ -799,7 +799,7 @@
       "vatStatus": {
         "toLiable": {
           "title": "Liable for VAT from now on?",
-          "effect": "All bookings up to now stay tax-free (small business, key 6). From now on OpenEOS books with 7 % or 19 % – check the VAT rates of your products afterwards.",
+          "effect": "All bookings up to now stay tax-free (small business, key 6). From now on OpenEOS books with {rates} – check the VAT rates of your products afterwards.",
           "effectNeutral": "All bookings up to now stay tax-free (small business, key 6). From now on OpenEOS books with the VAT rates of your products – check them afterwards.",
           "confirm": "Create closing and switch"
         },
@@ -811,13 +811,15 @@
         "closingFirst": "Your till has a Cloud TSE. OpenEOS therefore first creates a cash register closing so that all previous transactions are closed with the old tax status.",
         "toLiableCh": {
           "title": "Liable for VAT from now on?",
-          "effect": "All bookings up to now stay without VAT. From now on OpenEOS books with 8.1 % or 2.6 % VAT – check the VAT rates of your products afterwards."
+          "effect": "All bookings up to now stay without VAT. From now on OpenEOS books with {rates} VAT – check the VAT rates of your products afterwards.",
+          "effectNeutral": "All bookings up to now stay without VAT. From now on OpenEOS books with the VAT rates of your products – check them afterwards."
         },
         "toExemptCh": {
           "title": "Exempt from VAT again?",
-          "effect": "All bookings up to now stay booked with 8.1 % or 2.6 % VAT. From now on OpenEOS books without VAT and no longer shows it on the receipt."
+          "effect": "All bookings up to now stay booked with {rates} VAT. From now on OpenEOS books without VAT and no longer shows it on the receipt.",
+          "effectNeutral": "All bookings up to now stay booked with their previous VAT rates. From now on OpenEOS books without VAT and no longer shows it on the receipt."
         },
-        "limitsCh": "Whether you are liable for VAT is something to clarify with your fiduciary or the Federal Tax Administration (FTA). The rates are 8.1 % (standard) and 2.6 % (reduced).",
+        "limitsCh": "Whether you are liable for VAT is something to clarify with your fiduciary or the Federal Tax Administration (FTA).",
         "limits": "Check the limits with your tax advisor: €25,000 revenue in the previous year and €100,000 in the current year. Already the revenue with which you exceed €100,000 is taxable.",
         "logged": "The change is logged with its time.",
         "changed": "Tax status changed.",
@@ -3287,7 +3289,7 @@
       },
       "kindSingleCh": {
         "name": "Service voucher (Leistungsgutschein)",
-        "text": "Only for services with exactly one VAT rate, e.g. only beer or only alcoholic drinks (always 8.1 %). VAT is due when the token is sold; none is due on redemption."
+        "text": "Only for services with exactly one VAT rate, e.g. only beer or only alcoholic drinks{rate, select, none {} other { (always {rate})}}. VAT is due when the token is sold; none is due on redemption."
       },
       "smallBusinessHintCh": "Your organization is not VAT-registered. Without VAT liability you always book tokens as value vouchers (Wertgutschein).",
       "smallBusinessHint": "Your organization does not charge VAT (small business). You therefore always book tokens as multi-purpose vouchers.",

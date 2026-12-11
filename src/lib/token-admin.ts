@@ -16,6 +16,7 @@
 import type { OperatingModeView } from '@/lib/operating-mode';
 import type { TaxRateOption } from '@/lib/money/types';
 import { ApiException } from '@/types/api';
+import { toIntlLocale } from '@/utils/format';
 import type { VatReport } from '@/types/report';
 import type {
   TokenFigures,
@@ -280,10 +281,29 @@ export function tokenTypePayload(values: TokenTypeFormValues): TokenTypeInput {
   };
 }
 
-/** Satz als Text („19 %“, „5,5 %“ auf Deutsch). */
-export function formatRate(rate: number, locale: string): string {
-  const text = new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 }).format(rate);
+/**
+ * Satz als Text („19 %“, „5,5 %“ auf Deutsch). Schweizer Organisationen
+ * (`country` CH) schreiben schweizerisch: „8.1 %“.
+ */
+export function formatRate(rate: number, locale: string, country?: string | null): string {
+  const swiss = (country ?? '').trim().toUpperCase() === 'CH';
+  const tag = swiss ? toIntlLocale(locale, 'CH') : locale === 'en' ? 'en-US' : 'de-DE';
+  const text = new Intl.NumberFormat(tag, { maximumFractionDigits: 2 }).format(rate);
   return `${text} %`;
+}
+
+/**
+ * Wert für `{rate}` im Schweizer Leistungsgutschein-Text: der Normalsatz
+ * der gelieferten Sätze, formatiert; `'none'` ohne Normalsatz (der Text
+ * lässt den Satz dann weg).
+ */
+export function singlePurposeStandardRateText(
+  options: readonly TaxRateOption[],
+  locale: string,
+  country: string | null | undefined,
+): string {
+  const standard = options.find((option) => option.labelKey === 'standard');
+  return standard ? formatRate(standard.rate, locale, country) : 'none';
 }
 
 /**

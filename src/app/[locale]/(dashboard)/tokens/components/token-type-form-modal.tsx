@@ -30,6 +30,7 @@ import {
   normalizeTokenApiError,
   restrictedProducts,
   singlePurposeRates,
+  singlePurposeStandardRateText,
   tokenFormErrorKey,
   tokenKindTextKeys,
   tokenTypeFormDefaults,
@@ -98,10 +99,11 @@ function TokenTypeForm({
   const { data: apiTaxRates, isError: taxRatesError, legacy } = useTaxRates(organizationId);
   const taxRatesUnavailable = !legacy && !apiTaxRates;
   // Ältere API: feste Liste mit dem Land der Organisation (ohne Anschrift), wie bisher.
-  const rates = useMemo(
-    () => singlePurposeRates(legacy ? legacyTaxRateOptions({ country, settings: { vatExempt } }) : (apiTaxRates ?? [])),
+  const taxRateOptions = useMemo(
+    () => (legacy ? legacyTaxRateOptions({ country, settings: { vatExempt } }) : (apiTaxRates ?? [])),
     [legacy, country, vatExempt, apiTaxRates],
   );
+  const rates = useMemo(() => singlePurposeRates(taxRateOptions), [taxRateOptions]);
   const kindKeys = tokenKindTextKeys(country);
   // Einzweck nur, wo es Sätze gibt (nicht als Kleinunternehmer) — ein
   // bestehender Einzweck-Typ bleibt sichtbar, damit nichts verschwindet.
@@ -133,8 +135,8 @@ function TokenTypeForm({
   const issueText = (issue: TokenFormIssue) =>
     issue.error === 'mixedRates'
       ? tForm(tokenFormErrorKey(country, 'mixedRates'), {
-          rate: formatRate(issue.rate ?? 0, locale),
-          rates: (issue.rates ?? []).map((r) => formatRate(r, locale)).join(', '),
+          rate: formatRate(issue.rate ?? 0, locale, country),
+          rates: (issue.rates ?? []).map((r) => formatRate(r, locale, country)).join(', '),
         })
       : tForm(tokenFormErrorKey(country, issue.error), {
           max: TOKEN_NAME_MAX,
@@ -313,7 +315,9 @@ function TokenTypeForm({
                     <span className="mode-card__head">
                       <b className="mode-card__name">{tForm(kindKeys.single.name)}</b>
                     </span>
-                    <span className="mode-card__text">{tForm(kindKeys.single.text)}</span>
+                    <span className="mode-card__text">
+                      {tForm(kindKeys.single.text, { rate: singlePurposeStandardRateText(taxRateOptions, locale, country) })}
+                    </span>
                   </span>
                 </label>
               )}
@@ -336,7 +340,7 @@ function TokenTypeForm({
                   {values.vatRate === null && <option value="">{tForm('vatRatePick')}</option>}
                   {rateOptions.map((rate) => (
                     <option key={rate} value={rate}>
-                      {formatRate(rate, locale)}
+                      {formatRate(rate, locale, country)}
                     </option>
                   ))}
                 </select>
@@ -377,7 +381,7 @@ function TokenTypeForm({
                   />
                   <span>
                     {values.kind === 'single_purpose' && values.vatRate !== null
-                      ? tForm('restrictionAllRate', { rate: formatRate(values.vatRate, locale) })
+                      ? tForm('restrictionAllRate', { rate: formatRate(values.vatRate, locale, country) })
                       : tForm('restrictionAll')}
                   </span>
                 </label>
@@ -428,7 +432,7 @@ function TokenTypeForm({
                                 <span>{product.name}</span>
                                 {vatExempt === false && (
                                   <span className="token-picker__rate">
-                                    {formatRate(Number(product.taxRate) || 0, locale)}
+                                    {formatRate(Number(product.taxRate) || 0, locale, country)}
                                   </span>
                                 )}
                               </label>

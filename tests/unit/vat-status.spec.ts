@@ -4,7 +4,9 @@ import {
   isVatStatusClosingError,
   smallBusinessLimitsApply,
   smallBusinessNotice,
+  vatDialogRates,
   vatDialogTextKeys,
+  vatRatesText,
   vatStatusNeedsClosing,
 } from '@/lib/vat-status';
 import de from '@/messages/de.json';
@@ -91,49 +93,87 @@ test.describe('Steuerstatus-Dialog: Texte je Land', () => {
   const lookup = (tree: Record<string, unknown>, key: string): unknown =>
     key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], tree);
 
-  test('Germany keeps the existing texts', () => {
+  test('Germany keeps the existing texts and the § 19 limits', () => {
     for (const country of ['DE', 'de', null, undefined, '']) {
-      expect(vatDialogTextKeys('toLiable', country)).toEqual({
+      expect(vatDialogTextKeys('toLiable', country, true)).toEqual({
         title: 'toLiable.title',
         effect: 'toLiable.effect',
         confirm: 'toLiable.confirm',
         limits: 'limits',
       });
     }
-    expect(vatDialogTextKeys('toExempt', 'DE').effect).toBe('toExempt.effect');
-    expect(String(lookup(dialog, 'toLiable.effect'))).toContain('7 % bzw. 19 %');
+    expect(vatDialogTextKeys('toExempt', 'DE', true).effect).toBe('toExempt.effect');
     expect(String(lookup(dialog, 'limits'))).toContain('25.000');
   });
 
-  test('other countries get neutral texts without German rates or limits', () => {
-    for (const country of ['AT', 'nl', 'ZZ']) {
-      expect(vatDialogTextKeys('toLiable', country)).toEqual({
+  test('every other country keeps the {rates} text when rates are known, without German limits', () => {
+    for (const country of ['AT', 'nl']) {
+      expect(vatDialogTextKeys('toLiable', country, true)).toEqual({
         title: 'toLiable.title',
-        effect: 'toLiable.effectNeutral',
+        effect: 'toLiable.effect',
         confirm: 'toLiable.confirm',
         limits: null,
       });
-      expect(vatDialogTextKeys('toExempt', country)).toMatchObject({ effect: 'toExempt.effect', limits: null });
+      expect(vatDialogTextKeys('toExempt', country, true)).toMatchObject({ effect: 'toExempt.effect', limits: null });
     }
+    // Ohne Sätze (Land ohne geprüfte Sätze): neutraler Text.
+    expect(vatDialogTextKeys('toLiable', 'ZZ', false).effect).toBe('toLiable.effectNeutral');
     for (const tree of [dialog, dialogEn]) {
       expect(String(lookup(tree, 'toLiable.effectNeutral'))).not.toMatch(/\d+ ?%/);
       expect(String(lookup(tree, 'toExempt.effect'))).not.toMatch(/\d+ ?%/);
     }
   });
 
-  test('Switzerland has its own texts without the German limits', () => {
-    const liable = vatDialogTextKeys('toLiable', 'CH');
-    const exempt = vatDialogTextKeys('toExempt', 'CH');
-    expect(liable.effect).toBe('toLiableCh.effect');
-    expect(liable.limits).toBe('limitsCh');
+  test('Switzerland has its own wording with {rates} and without the German limits', () => {
+    const liable = vatDialogTextKeys('toLiable', 'CH', true);
+    const exempt = vatDialogTextKeys('toExempt', 'CH', true);
+    expect(liable).toEqual({ title: 'toLiableCh.title', effect: 'toLiableCh.effect', confirm: 'toLiable.confirm', limits: 'limitsCh' });
     expect(exempt.effect).toBe('toExemptCh.effect');
+    expect(vatDialogTextKeys('toLiable', 'CH', false).effect).toBe('toLiableCh.effectNeutral');
+    expect(vatDialogTextKeys('toExempt', 'ch', false).effect).toBe('toExemptCh.effectNeutral');
     for (const tree of [dialog, dialogEn]) {
-      const text = [liable.effect, String(liable.limits), exempt.effect].map((key) => String(lookup(tree, key))).join(' ');
-      expect(text).toContain('8.1 %');
-      expect(text).toContain('2.6 %');
-      expect(text).not.toContain('19 %');
+      expect(String(lookup(tree, liable.effect))).toContain('{rates}');
+      expect(String(lookup(tree, exempt.effect))).toContain('{rates}');
+      const text = ['toLiableCh.effect', 'toLiableCh.effectNeutral', 'toExemptCh.effect', 'toExemptCh.effectNeutral', 'limitsCh']
+        .map((key) => String(lookup(tree, key)))
+        .join(' ');
+      // Keine festen Sätze: nach einer Satzänderung (Admin-Seite) stimmte der Text sonst nicht mehr.
+      expect(text).not.toMatch(/\d+[.,]?\d* ?%/);
       expect(text).not.toContain('§ 19');
       expect(text).not.toContain('25.000');
+    }
+  });
+
+  test('{rates} is filled from the country rates, formatted per country', () => {
+    // Österreich (Befund 3: „10 % oder 20 %“), wie bisher nach der Sprache.
+    expect(vatRatesText(vatDialogRates({ capable: false, apiRates: undefined, country: 'AT' }), 'de')).toBe('10 % oder 20 %');
+    expect(vatRatesText(vatDialogRates({ capable: false, apiRates: undefined, country: 'DE' }), 'de')).toBe('7 % oder 19 %');
+    // Bestand ohne Land: Deutschland, wie bisher.
+    expect(vatRatesText(vatDialogRates({ capable: false, apiRates: undefined, country: null }), 'en')).toBe('7 % or 19 %');
+    expect(vatRatesText(vatDialogRates({ capable: false, apiRates: undefined, country: 'BE' }), 'en')).toBe('6 %, 12 %, or 21 %');
+    expect(vatRatesText(vatDialogRates({ capable: false, apiRates: undefined, country: 'ZZ' }), 'de')).toBeNull();
+    // Mit der Fähigkeit: die Sätze der API (?scope=country), Schweiz schweizerisch.
+    const chRates = [
+      { rate: 8.1, labelKey: 'standard' as const },
+      { rate: 2.6, labelKey: 'reduced' as const },
+      { rate: 3.8, labelKey: 'special' as const },
+      { rate: 0, labelKey: 'zeroNotTaxable' as const },
+    ];
+    const ch = vatDialogRates({ capable: true, apiRates: chRates, country: 'CH' });
+    // Ohne 0 % und ohne den Sondersatz (gilt nicht für Produkte).
+    expect(ch).toEqual([2.6, 8.1]);
+    expect(vatRatesText(ch, 'de-CH')).toBe('2.6 % oder 8.1 %');
+    expect(vatRatesText([2.6, 8.1], 'en-CH')).toBe('2.6 % or 8.1 %');
+    // Mit der Fähigkeit, aber noch keine Antwort: neutral statt der festen Liste.
+    expect(vatDialogRates({ capable: true, apiRates: undefined, country: 'DE' })).toEqual([]);
+  });
+
+  test('dialog texts carry the rates placeholder instead of fixed rates', () => {
+    for (const messages of [de, en]) {
+      const texts = messages.settings.organizationGeneral.vatStatus;
+      expect(texts.toLiable.effect).toContain('{rates}');
+      expect(texts.toLiable.effectNeutral).not.toMatch(/\d+ ?%/);
+      expect(texts.toExempt.effect).not.toMatch(/\d+ ?%/);
     }
   });
 });

@@ -4,6 +4,7 @@ import { summaryRows } from '@/lib/dsfinvk';
 import {
   distinctRates,
   formatRate,
+  singlePurposeStandardRateText,
   formatTokenCount,
   lockedTokenFields,
   multiPurposeTokenNote,
@@ -91,6 +92,23 @@ test.describe('kind rules', () => {
     expect(formatRate(19, 'de')).toBe('19 %');
     expect(formatRate(5.5, 'de')).toBe('5,5 %');
     expect(formatRate(5.5, 'en')).toBe('5.5 %');
+  });
+
+  test('Swiss organizations write rates the Swiss way (8.1 %), others as before', () => {
+    expect(formatRate(8.1, 'de', 'CH')).toBe('8.1 %');
+    expect(formatRate(8.1, 'en', 'ch')).toBe('8.1 %');
+    expect(formatRate(5.5, 'de', 'DE')).toBe('5,5 %');
+    expect(formatRate(5.5, 'de', null)).toBe('5,5 %');
+  });
+
+  test('CH single-purpose text: {rate} is the standard rate of the loaded rates', () => {
+    const rates = [
+      { rate: 8.1, labelKey: 'standard' as const },
+      { rate: 2.6, labelKey: 'reduced' as const },
+    ];
+    expect(singlePurposeStandardRateText(rates, 'de', 'CH')).toBe('8.1 %');
+    // Ohne Normalsatz (steuerbefreit, Sätze noch nicht da): der Text lässt den Satz weg.
+    expect(singlePurposeStandardRateText([], 'de', 'CH')).toBe('none');
   });
 
   test('locked fields once tokens are in circulation', () => {

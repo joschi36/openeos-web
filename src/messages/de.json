@@ -799,7 +799,7 @@
       "vatStatus": {
         "toLiable": {
           "title": "Ab sofort umsatzsteuerpflichtig?",
-          "effect": "Alle Buchungen bis jetzt bleiben steuerfrei (Kleinunternehmer, Schlüssel 6). Ab jetzt bucht OpenEOS mit 7 % bzw. 19 % – prüfe danach die Steuersätze deiner Produkte.",
+          "effect": "Alle Buchungen bis jetzt bleiben steuerfrei (Kleinunternehmer, Schlüssel 6). Ab jetzt bucht OpenEOS mit {rates} – prüfe danach die Steuersätze deiner Produkte.",
           "effectNeutral": "Alle Buchungen bis jetzt bleiben steuerfrei (Kleinunternehmer, Schlüssel 6). Ab jetzt bucht OpenEOS mit den Steuersätzen deiner Produkte – prüfe sie danach.",
           "confirm": "Abschluss erstellen und umstellen"
         },
@@ -811,13 +811,15 @@
         "closingFirst": "Deine Kasse hat eine Cloud-TSE. OpenEOS erstellt deshalb zuerst einen Kassenabschluss, damit alle bisherigen Vorgänge mit dem alten Steuerstatus abgeschlossen sind.",
         "toLiableCh": {
           "title": "Ab sofort mehrwertsteuerpflichtig?",
-          "effect": "Alle Buchungen bis jetzt bleiben ohne Mehrwertsteuer. Ab jetzt bucht OpenEOS mit 8.1 % bzw. 2.6 % MWST – prüfe danach die Steuersätze deiner Produkte."
+          "effect": "Alle Buchungen bis jetzt bleiben ohne Mehrwertsteuer. Ab jetzt bucht OpenEOS mit {rates} MWST – prüfe danach die Steuersätze deiner Produkte.",
+          "effectNeutral": "Alle Buchungen bis jetzt bleiben ohne Mehrwertsteuer. Ab jetzt bucht OpenEOS mit den Steuersätzen deiner Produkte – prüfe sie danach."
         },
         "toExemptCh": {
           "title": "Wieder von der Mehrwertsteuer befreit?",
-          "effect": "Alle Buchungen bis jetzt bleiben mit 8.1 % bzw. 2.6 % MWST gebucht. Ab jetzt bucht OpenEOS ohne Mehrwertsteuer und weist sie auf dem Beleg nicht mehr aus."
+          "effect": "Alle Buchungen bis jetzt bleiben mit {rates} MWST gebucht. Ab jetzt bucht OpenEOS ohne Mehrwertsteuer und weist sie auf dem Beleg nicht mehr aus.",
+          "effectNeutral": "Alle Buchungen bis jetzt bleiben mit ihren bisherigen Steuersätzen gebucht. Ab jetzt bucht OpenEOS ohne Mehrwertsteuer und weist sie auf dem Beleg nicht mehr aus."
         },
-        "limitsCh": "Ob du mehrwertsteuerpflichtig bist, klärst du mit deiner Treuhandstelle oder der Eidgenössischen Steuerverwaltung (ESTV). Die Sätze sind 8.1 % (Normalsatz) und 2.6 % (reduzierter Satz).",
+        "limitsCh": "Ob du mehrwertsteuerpflichtig bist, klärst du mit deiner Treuhandstelle oder der Eidgenössischen Steuerverwaltung (ESTV).",
         "limits": "Prüfe die Grenzen mit deinem Steuerberater: 25.000 € Umsatz im Vorjahr und 100.000 € im laufenden Jahr. Schon der Umsatz, mit dem du die 100.000 € überschreitest, ist steuerpflichtig.",
         "logged": "Der Wechsel wird mit Zeitpunkt protokolliert.",
         "changed": "Steuerstatus geändert.",
@@ -2639,7 +2641,7 @@
       },
       "kindSingleCh": {
         "name": "Leistungsgutschein",
-        "text": "Nur für Leistungen mit genau einem Steuersatz, z. B. nur Bier oder nur alkoholische Getränke (immer 8,1 %). Die Mehrwertsteuer entsteht schon beim Verkauf der Marke; beim Einlösen fällt keine mehr an."
+        "text": "Nur für Leistungen mit genau einem Steuersatz, z. B. nur Bier oder nur alkoholische Getränke{rate, select, none {} other { (immer {rate})}}. Die Mehrwertsteuer entsteht schon beim Verkauf der Marke; beim Einlösen fällt keine mehr an."
       },
       "smallBusinessHintCh": "Deine Organisation ist nicht mehrwertsteuerpflichtig. Ohne MWST-Pflicht buchst du Wertmarken immer als Wertgutschein.",
       "smallBusinessHint": "Deine Organisation weist keine Umsatzsteuer aus (Kleinunternehmer). Wertmarken buchst du deshalb immer als Mehrzweckgutschein.",

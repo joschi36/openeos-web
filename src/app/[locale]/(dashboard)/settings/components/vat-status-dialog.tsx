@@ -1,13 +1,16 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 import { ConfirmDialog, useRefreshCurrentOrganization } from '@/components/shared/operating-mode-notices';
 import { toast } from '@/components/shared/toast';
+import { useOrgCapability } from '@/hooks/use-api-capability';
 import { useApiErrorMessage } from '@/hooks/use-api-error-message';
+import { useOrgCurrency } from '@/hooks/use-org-currency';
+import { useTaxRates } from '@/hooks/use-tax-rates';
 import { organizationsApi } from '@/lib/api-client';
-import { vatDialogTextKeys } from '@/lib/vat-status';
+import { vatDialogRates, vatDialogTextKeys, vatRatesText } from '@/lib/vat-status';
 
 interface VatStatusDialogProps {
   organizationId: string;
@@ -27,9 +30,21 @@ export function VatStatusDialog({ organizationId, vatExempt, country, onClose }:
   const t = useTranslations('settings.organizationGeneral.vatStatus');
   const apiErrorMessage = useApiErrorMessage();
   const refresh = useRefreshCurrentOrganization();
-  /* Texte je Land (src/lib/vat-status.ts): deutsche Sätze und Grenzen nur
-     für Deutschland, eigene Texte für die Schweiz, sonst neutral. */
-  const keys = vatDialogTextKeys(vatExempt ? 'toExempt' : 'toLiable', country);
+  const locale = useLocale();
+  const { intlLocale } = useOrgCurrency();
+  /* Sätze des Landes (src/lib/vat-status.ts): mit der Fähigkeit `tax-rates`
+     von der API (`?scope=country`, auch solange die Organisation noch
+     steuerbefreit ist), sonst wie bisher aus der festen Liste. Die Schweiz
+     schreibt sie schweizerisch („8.1 %“), sonst wie bisher nach der Sprache. */
+  const capable = useOrgCapability('tax-rates');
+  const { data: countryRates } = useTaxRates(capable ? organizationId : undefined, 'country');
+  const swiss = (country ?? '').trim().toUpperCase() === 'CH';
+  const rates = vatRatesText(
+    vatDialogRates({ capable, apiRates: countryRates, country }),
+    swiss ? intlLocale : locale,
+  );
+  /* Texte je Land: eigene Texte für die Schweiz, Grenzen nur für Deutschland. */
+  const keys = vatDialogTextKeys(vatExempt ? 'toExempt' : 'toLiable', country, rates !== null);
 
   const change = useMutation({
     mutationFn: async () => (await organizationsApi.changeVatStatus(organizationId, vatExempt)).data,
@@ -54,7 +69,7 @@ export function VatStatusDialog({ organizationId, vatExempt, country, onClose }:
       onCancel={onClose}
     >
       <p>{t('closingFirst')}</p>
-      <p>{t(keys.effect)}</p>
+      <p>{rates ? t(keys.effect, { rates }) : t(keys.effect)}</p>
       {keys.limits && <p>{t(keys.limits)}</p>}
       <p className="mode-dialog__muted">{t('logged')}</p>
     </ConfirmDialog>
