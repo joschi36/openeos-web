@@ -2,6 +2,8 @@ import { formatMoney } from '@/lib/money/format-money';
 import type { CurrencyDefinition } from '@/lib/money/types';
 import type { TemplateElement, PrintTemplateDesign } from '@/types/print-template';
 
+import { currencyAwareReceipt } from './template-generator';
+
 interface PreviewLine {
   text: string;
   bold?: boolean;
@@ -43,6 +45,13 @@ const SAMPLE_DATA = {
     { rate: 19, net: 7.65, tax: 2.65, gross: 10.3 },
   ],
   total: 21.0,
+  // Nur im waehrungsfaehigen Beleg (nicht Euro): Schweizer Saetze mit dem
+  // Bruttobetrag je Satz und die Rundung auf 0.05 vor der Summe.
+  swiss_tax_lines: [
+    { rate: 2.6, tax: 0.27, gross: 10.7 },
+    { rate: 8.1, tax: 0.77, gross: 10.3 },
+  ],
+  rounding_amount: 0.02,
   payment_method: 'Bar',
   paid_amount: 25.0,
   change: 4.0,
@@ -127,8 +136,8 @@ function renderField(el: TemplateElement, cols: number, fmt: AmountFormatter, cu
       return [{ text: `${label || 'Tel: '}${SAMPLE_DATA.organization.phone}`, align: el.align as PreviewLine['align'], elementId: el.id }];
 
     case 'vat_number':
-      // Der echte Bon druckt die Nummer nur bei Schweizer Organisationen (Währung CHF).
-      if (currency.code !== 'CHF') return [];
+      // Der echte Bon druckt die Nummer nur im waehrungsfaehigen Beleg (nicht Euro).
+      if (!currencyAwareReceipt(currency)) return [];
       return [{ text: SAMPLE_DATA.organization.vat_number, align: el.align as PreviewLine['align'], elementId: el.id }];
 
     case 'event_name':
@@ -168,6 +177,13 @@ function renderField(el: TemplateElement, cols: number, fmt: AmountFormatter, cu
       return [renderAmountLine(label || 'Zwischensumme:', SAMPLE_DATA.subtotal, el, cols, fmt)];
 
     case 'tax':
+      if (currencyAwareReceipt(currency)) {
+        // Wie der erzeugte Beleg: „enth. MWST 8.1% auf CHF 10.30:“, passt es
+        // nicht in eine Zeile, steht der Betrag rechtsbuendig darunter.
+        return SAMPLE_DATA.swiss_tax_lines.flatMap((taxLine) =>
+          renderSwissTaxLine(`enth. MWST ${taxLine.rate}% auf ${fmt(taxLine.gross)}:`, fmt(taxLine.tax), el, cols),
+        );
+      }
       if (SAMPLE_DATA.tax_lines.length > 0) {
         return SAMPLE_DATA.tax_lines.map((taxLine) =>
           renderAmountLine(`enth. MwSt ${taxLine.rate}%:`, taxLine.tax, el, cols, fmt),
@@ -178,8 +194,12 @@ function renderField(el: TemplateElement, cols: number, fmt: AmountFormatter, cu
     case 'pfand':
       return [renderAmountLine(label || 'Pfand:', 4.0, el, cols, fmt)];
 
-    case 'total':
-      return [{ ...renderAmountLine(label || 'GESAMT:', SAMPLE_DATA.total, el, cols, fmt), bold: el.bold !== false }];
+    case 'total': {
+      const total = { ...renderAmountLine(label || 'GESAMT:', SAMPLE_DATA.total, el, cols, fmt), bold: el.bold !== false };
+      if (!currencyAwareReceipt(currency)) return [total];
+      // Rundungszeile direkt ueber der Summe (wie der erzeugte Beleg).
+      return [renderAmountLine('Rundung:', SAMPLE_DATA.rounding_amount, { ...el, bold: undefined }, cols, fmt), total];
+    }
 
     case 'payment_method':
       return [{ text: `${label || 'Zahlungsart: '}${SAMPLE_DATA.payment_method}`, align: el.align as PreviewLine['align'], elementId: el.id }];
@@ -220,6 +240,25 @@ function renderAmountLine(lbl: string, amount: number, el: TemplateElement, cols
     return { text: `${paddedLbl}${fmt(amount).padStart(12)}`, bold: el.bold, big: el.big, elementId: el.id };
   }
   return { text: `${lbl} ${fmt(amount)}`, bold: el.bold, big: el.big, align, elementId: el.id };
+}
+
+function renderSwissTaxLine(lbl: string, amount: string, el: TemplateElement, cols: number): PreviewLine[] {
+  if (lbl.length + amount.length + 1 <= cols) {
+    return [{ text: `${lbl.padEnd(cols - amount.length)}${amount}`, elementId: el.id }];
+  }
+  const lines: PreviewLine[] = [];
+  let current = '';
+  for (const word of lbl.split(' ')) {
+    if (current && current.length + 1 + word.length > cols) {
+      lines.push({ text: current, elementId: el.id });
+      current = word;
+    } else {
+      current = current ? `${current} ${word}` : word;
+    }
+  }
+  if (current) lines.push({ text: current, elementId: el.id });
+  lines.push({ text: amount.padStart(cols), elementId: el.id });
+  return lines;
 }
 
 function renderItemsList(el: TemplateElement, cols: number, fmt: AmountFormatter): PreviewLine[] {
