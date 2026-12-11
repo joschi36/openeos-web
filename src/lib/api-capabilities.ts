@@ -12,7 +12,7 @@
  * - `currency`: Währungsdeskriptor, Währung beim Landwechsel und
  *   Währungs-Übersteuerung (`PATCH /admin/organizations/:id/currency`).
  * - `tax-rates`: Steuersätze von der API (`GET /organizations/:id/tax-rates`,
- *   auch `?scope=country`) statt der festen Liste (`src/lib/tax-rates.ts`).
+ *   auch `?scope=country`) statt der festen Liste (`src/lib/legacy-tax-rates.ts`).
  */
 export type ApiCapability = 'currency' | 'tax-rates';
 
