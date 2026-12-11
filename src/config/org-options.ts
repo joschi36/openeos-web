@@ -63,12 +63,14 @@ export interface CountryChangeBody {
   country: string;
   currency?: string;
   reason: string;
+  confirmMoneyMoved?: true;
 }
 
 /**
  * Body des Landwechsels (Support). Die Währung geht nur mit, wenn die API
  * die Fähigkeit `currency` meldet und das Währungsfeld sichtbar ist — eine
- * ältere API lehnt unbekannte Felder mit 400 ab.
+ * ältere API lehnt unbekannte Felder mit 400 ab. `confirmMoneyMoved` nur
+ * mit Währung und nur, wenn der Support es ausdrücklich bestätigt hat.
  */
 export function countryChangeBody(input: {
   country: string;
@@ -76,9 +78,43 @@ export function countryChangeBody(input: {
   currencyCapable: boolean;
   /** Gewählte Währung, wenn das Währungsfeld sichtbar ist; sonst `null`. */
   currency: string | null;
+  confirmMoneyMoved?: boolean;
 }): CountryChangeBody {
-  const { country, reason, currencyCapable, currency } = input;
-  return currencyCapable && currency ? { country, currency, reason } : { country, reason };
+  const { country, reason, currencyCapable, currency, confirmMoneyMoved } = input;
+  if (!currencyCapable || !currency) return { country, reason };
+  return confirmMoneyMoved ? { country, currency, reason, confirmMoneyMoved: true } : { country, currency, reason };
+}
+
+/**
+ * Währungen für die Übersteuerung (Support): deutsche Organisationen (und
+ * der Bestand ohne Land) bleiben bei EUR — Cloud-TSE und DSFinV-K kennen
+ * keine andere Währung (API: 400 CURRENCY_NOT_ALLOWED). Sonst jede
+ * Währung der Registry.
+ */
+export function overrideCurrencies(country: string | null | undefined): string[] {
+  return (country || 'DE').trim().toUpperCase() === 'DE' ? ['EUR'] : [...REGISTRY_CURRENCY_CODES];
+}
+
+/** Body für `PATCH /admin/organizations/:id/currency`. */
+export function currencyOverrideBody(input: {
+  currency: string;
+  reason: string;
+  confirmMoneyMoved?: boolean;
+}): { currency: string; reason: string; confirmMoneyMoved?: true } {
+  const { currency, reason, confirmMoneyMoved } = input;
+  return confirmMoneyMoved ? { currency, reason, confirmMoneyMoved: true } : { currency, reason };
+}
+
+/**
+ * 409 CURRENCY_LOCKED: es wurde schon Geld bewegt. Der Support kann die
+ * Änderung dann ausdrücklich bestätigen (`confirmMoneyMoved`).
+ */
+export function isCurrencyLockedError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { reason?: unknown }).reason === 'CURRENCY_LOCKED'
+  );
 }
 
 /**

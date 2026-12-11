@@ -18,6 +18,9 @@ import {
   countryChangeBody,
   countryChangeCurrencyField,
   currencyLabel,
+  currencyOverrideBody,
+  isCurrencyLockedError,
+  overrideCurrencies,
 } from '@/config/org-options';
 import { useOrgCapability } from '@/hooks/use-api-capability';
 import { hasCapability } from '@/lib/api-capabilities';
@@ -75,6 +78,12 @@ export function OperatingModeModal({ organization, onClose }: OperatingModeModal
   const [countryCurrency, setCountryCurrency] = useState('');
   const [currencyOverride, setCurrencyOverride] = useState('');
   const [currencyReason, setCurrencyReason] = useState('');
+  /* 409 CURRENCY_LOCKED (schon Geld bewegt): erst nach der Antwort fragt das
+     Formular nach der ausdrücklichen Bestätigung (`confirmMoneyMoved`). */
+  const [countryLocked, setCountryLocked] = useState(false);
+  const [countryConfirm, setCountryConfirm] = useState(false);
+  const [currencyLocked, setCurrencyLocked] = useState(false);
+  const [currencyConfirm, setCurrencyConfirm] = useState(false);
   const [touched, setTouched] = useState(false);
 
   useEffect(() => {
@@ -111,6 +120,16 @@ export function OperatingModeModal({ organization, onClose }: OperatingModeModal
     setCurrencyReason('');
   }, [organizationId, currentCurrency]);
 
+  // Die Bestätigung gilt nur für die Änderung, nach der gefragt wurde.
+  useEffect(() => {
+    setCountryLocked(false);
+    setCountryConfirm(false);
+  }, [organizationId, country, countryCurrency]);
+  useEffect(() => {
+    setCurrencyLocked(false);
+    setCurrencyConfirm(false);
+  }, [organizationId, currencyOverride]);
+
   useEffect(() => {
     if (!organization) return;
     const onKey = (e: KeyboardEvent) => {
@@ -145,41 +164,67 @@ export function OperatingModeModal({ organization, onClose }: OperatingModeModal
             reason: countryReason.trim(),
             currencyCapable,
             currency: showCountryCurrency ? countryCurrency : null,
+            confirmMoneyMoved: countryLocked && countryConfirm,
           }),
         )
       ).data,
     onSuccess: () => {
       if (showCountryCurrency) setSavedCurrency(countryCurrency);
       setCountryReason('');
+      setCountryLocked(false);
+      setCountryConfirm(false);
       toast.success(t('countrySaved', { country: countryName(country, locale) }));
       refresh();
     },
-    onError: (error) => toast.error(apiErrorMessage(error, tCommon('error'))),
+    onError: (error) => {
+      if (isCurrencyLockedError(error)) setCountryLocked(true);
+      toast.error(apiErrorMessage(error, tCommon('error')));
+    },
   });
 
   const saveCurrency = useMutation({
     mutationFn: async () =>
       (
-        await adminApi.setOrganizationCurrency(organizationId, {
-          currency: currencyOverride,
-          reason: currencyReason.trim(),
-        })
+        await adminApi.setOrganizationCurrency(
+          organizationId,
+          currencyOverrideBody({
+            currency: currencyOverride,
+            reason: currencyReason.trim(),
+            confirmMoneyMoved: currencyLocked && currencyConfirm,
+          }),
+        )
       ).data,
     onSuccess: () => {
       setSavedCurrency(currencyOverride);
       setCurrencyReason('');
+      setCurrencyLocked(false);
+      setCurrencyConfirm(false);
       toast.success(t('currencySaved', { currency: currencyOverride }));
       refresh();
     },
-    onError: (error) => toast.error(apiErrorMessage(error, tCommon('error'))),
+    onError: (error) => {
+      if (isCurrencyLockedError(error)) setCurrencyLocked(true);
+      toast.error(apiErrorMessage(error, tCommon('error')));
+    },
   });
 
   if (!organization) return null;
 
   const modeError = mode ? operatingModeSwitchError(org, mode, modeReason, state?.options) : 'unchanged';
-  const countryError = !country || country === (state?.country ?? organization.country) ? 'unchanged' : reasonError(countryReason);
+  const countryError =
+    !country || country === (state?.country ?? organization.country)
+      ? 'unchanged'
+      : countryLocked && !countryConfirm
+        ? 'confirm'
+        : reasonError(countryReason);
   const currencyError =
-    !currencyOverride || currencyOverride === currentCurrency ? 'unchanged' : reasonError(currencyReason);
+    !currencyOverride || currencyOverride === currentCurrency
+      ? 'unchanged'
+      : currencyLocked && !currencyConfirm
+        ? 'confirm'
+        : reasonError(currencyReason);
+  // Deutschland (und Bestand ohne Land) bleibt bei EUR; die bisherige Währung bleibt sichtbar.
+  const overrideOptions = overrideCurrencies(state?.country ?? organization.country);
   const history = query.data?.history ?? [];
   const countryHistory = query.data?.countryHistory ?? [];
   const since = state?.operatingModeSince ?? organization.operatingModeSince;
@@ -316,6 +361,17 @@ export function OperatingModeModal({ organization, onClose }: OperatingModeModal
                 style={{ fontWeight: 400, resize: 'vertical' }}
               />
             </label>
+            {countryLocked && (
+              <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12 }}>
+                <input
+                  type="checkbox"
+                  checked={countryConfirm}
+                  onChange={(e) => setCountryConfirm(e.target.checked)}
+                  data-testid="country-confirm-money-moved"
+                />
+                <span>{t('confirmMoneyMoved', { currency: countryCurrency })}</span>
+              </label>
+            )}
             <div>
               <button
                 type="button"
@@ -338,7 +394,11 @@ export function OperatingModeModal({ organization, onClose }: OperatingModeModal
             <label className="auth-field" style={{ margin: 0 }}>
               <span>{t('newCurrency')}</span>
               <select className="select" value={currencyOverride} onChange={(e) => setCurrencyOverride(e.target.value)}>
-                {CURRENCIES.filter((o) => REGISTRY_CURRENCY_CODES.includes(o.value)).map((o) => (
+                {CURRENCIES.filter(
+                  (o) =>
+                    REGISTRY_CURRENCY_CODES.includes(o.value) &&
+                    (overrideOptions.includes(o.value) || o.value === currentCurrency),
+                ).map((o) => (
                   <option key={o.value} value={o.value}>{currencyLabel(o, locale)}</option>
                 ))}
               </select>
@@ -355,6 +415,17 @@ export function OperatingModeModal({ organization, onClose }: OperatingModeModal
                 style={{ fontWeight: 400, resize: 'vertical' }}
               />
             </label>
+            {currencyLocked && (
+              <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12 }}>
+                <input
+                  type="checkbox"
+                  checked={currencyConfirm}
+                  onChange={(e) => setCurrencyConfirm(e.target.checked)}
+                  data-testid="currency-confirm-money-moved"
+                />
+                <span>{t('confirmMoneyMoved', { currency: currencyOverride })}</span>
+              </label>
+            )}
             <div>
               <button
                 type="button"

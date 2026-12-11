@@ -4,9 +4,14 @@ import {
   CURRENCIES,
   REGISTRY_CURRENCY_CODES,
   allowedCurrencies,
+  countryChangeBody,
   countryChangeCurrencyField,
+  currencyOverrideBody,
   defaultCurrency,
+  isCurrencyLockedError,
+  overrideCurrencies,
 } from '@/config/org-options';
+import { ApiException } from '@/types/api';
 import { flattenApiErrorParams } from '@/hooks/use-api-error-message';
 import de from '@/messages/de.json';
 import en from '@/messages/en.json';
@@ -56,5 +61,52 @@ test.describe('Org currency follows the country', () => {
       country: 'CH',
       allowed: 'CHF, EUR',
     });
+  });
+});
+
+/*
+ * Befund 1 der API (#224): keine andere Währung als EUR für deutsche
+ * Organisationen, nach Geldbewegung nur mit ausdrücklicher Bestätigung.
+ */
+test.describe('Currency override (support)', () => {
+  test('German organizations (and those without a country) only get EUR', () => {
+    expect(overrideCurrencies('DE')).toEqual(['EUR']);
+    expect(overrideCurrencies('de')).toEqual(['EUR']);
+    expect(overrideCurrencies(null)).toEqual(['EUR']);
+    expect(overrideCurrencies('')).toEqual(['EUR']);
+    expect(overrideCurrencies('AT')).toEqual(['EUR', 'CHF']);
+    expect(overrideCurrencies('CH')).toEqual(['EUR', 'CHF']);
+  });
+
+  test('confirmMoneyMoved is only sent once the support confirmed it', () => {
+    expect(currencyOverrideBody({ currency: 'CHF', reason: 'Antrag' })).toEqual({ currency: 'CHF', reason: 'Antrag' });
+    expect(currencyOverrideBody({ currency: 'CHF', reason: 'Antrag', confirmMoneyMoved: false })).toEqual({
+      currency: 'CHF',
+      reason: 'Antrag',
+    });
+    expect(currencyOverrideBody({ currency: 'CHF', reason: 'Antrag', confirmMoneyMoved: true })).toEqual({
+      currency: 'CHF',
+      reason: 'Antrag',
+      confirmMoneyMoved: true,
+    });
+    expect(
+      countryChangeBody({ country: 'CH', reason: 'Umzug', currencyCapable: true, currency: 'CHF', confirmMoneyMoved: true }),
+    ).toEqual({ country: 'CH', currency: 'CHF', reason: 'Umzug', confirmMoneyMoved: true });
+    // Ohne Währungsfeld oder ohne die Fähigkeit nie.
+    expect(
+      countryChangeBody({ country: 'AT', reason: 'Umzug', currencyCapable: true, currency: null, confirmMoneyMoved: true }),
+    ).toEqual({ country: 'AT', reason: 'Umzug' });
+    expect(
+      countryChangeBody({ country: 'CH', reason: 'Umzug', currencyCapable: false, currency: 'CHF', confirmMoneyMoved: true }),
+    ).toEqual({ country: 'CH', reason: 'Umzug' });
+  });
+
+  test('409 CURRENCY_LOCKED asks for the confirmation', () => {
+    expect(isCurrencyLockedError(new ApiException('CONFLICT', 'x', 409, undefined, 'CURRENCY_LOCKED'))).toBe(true);
+    expect(isCurrencyLockedError(new ApiException('VALIDATION_ERROR', 'x', 400, undefined, 'CURRENCY_NOT_ALLOWED'))).toBe(false);
+    expect(isCurrencyLockedError(null)).toBe(false);
+    for (const messages of [de, en]) {
+      expect(messages.organizations.operatingMode.confirmMoneyMoved).toContain('{currency}');
+    }
   });
 });

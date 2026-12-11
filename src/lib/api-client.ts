@@ -1500,14 +1500,17 @@ export const adminApi = {
     ),
 
   /** Land einer Organisation ändern (Support, Grund ist Pflicht). */
-  setOrganizationCountry: (id: string, data: { country: string; currency?: string; reason: string }) =>
+  setOrganizationCountry: (id: string, data: import('@/config/org-options').CountryChangeBody) =>
     apiClient.patch<ApiResponse<import('@/types/organization').OperatingModeState>>(
       `/admin/organizations/${id}/country`,
       data,
     ),
 
-  /** Währung einer Organisation übersteuern (Support, Grund ist Pflicht). */
-  setOrganizationCurrency: (id: string, data: { currency: string; reason: string }) =>
+  /**
+   * Währung einer Organisation übersteuern (Support, Grund ist Pflicht). Nur
+   * mit der Fähigkeit `currency`; nach Geldbewegung mit `confirmMoneyMoved`.
+   */
+  setOrganizationCurrency: (id: string, data: { currency: string; reason: string; confirmMoneyMoved?: true }) =>
     apiClient.patch<ApiResponse<import('@/types/organization').Organization>>(
       `/admin/organizations/${id}/currency`,
       data,
