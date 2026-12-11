@@ -199,6 +199,8 @@ export function openRoundingOf(input: {
 export function parseCustomTip(raw: string, currency: CurrencyDefinition): { tip: number; valid: boolean } {
   const parsed = parseFloat(raw.replace(',', '.'));
   if (!Number.isFinite(parsed) || parsed <= 0) return { tip: 0, valid: true };
+  // Ohne Rundung (EUR) genau wie bisher auf Cent.
+  if (currency.roundingStep <= 0.01) return { tip: Math.round(parsed * 100) / 100, valid: true };
   if (!isOnStep(parsed, currency.roundingStep)) return { tip: 0, valid: false };
   return { tip: roundToStep(parsed, currency.roundingStep), valid: true };
 }

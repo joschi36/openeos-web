@@ -115,6 +115,13 @@ test.describe('custom tip', () => {
   test('EUR: cents as before', () => {
     expect(parseCustomTip('1,23', EUR_FALLBACK)).toEqual({ tip: 1.23, valid: true });
     expect(parseCustomTip('1.234', EUR_FALLBACK)).toEqual({ tip: 1.23, valid: true });
+    // genau die bisherige Rechnung Math.round(x * 100) / 100, auch an Binärgrenzen
+    for (const raw of ['1.005', '0.285', '2,675', '1.015', '10.555', '0.1', '3']) {
+      const parsed = parseFloat(raw.replace(',', '.'));
+      expect(parseCustomTip(raw, EUR_FALLBACK)).toEqual({ tip: Math.round(parsed * 100) / 100, valid: true });
+    }
+    expect(parseCustomTip('1.005', EUR_FALLBACK).tip).toBe(1);
+    expect(parseCustomTip('0.285', EUR_FALLBACK).tip).toBe(0.28);
   });
 });
 
