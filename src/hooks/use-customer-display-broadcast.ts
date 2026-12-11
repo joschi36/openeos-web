@@ -5,8 +5,7 @@ import type { Socket } from 'socket.io-client';
 import { create } from 'zustand';
 import { useCartStore } from '@/stores/cart-store';
 import { stripCartPrices } from '@/lib/operating-mode';
-import type { CurrencyDefinition } from '@/lib/money/types';
-import { cartDiscount, cartDue } from '@/app/[locale]/device/pos/utils/checkout-money';
+import { cartDiscount, cartDue, type StepCurrency } from '@/app/[locale]/device/pos/utils/checkout-money';
 
 // Mirrors CartUpdatePayload in openeos-api gateway-events.dto.ts
 export interface CustomerCartItem {
@@ -63,7 +62,8 @@ export function notifyCustomerDisplayOrderCompleted(
   useOrderCompletedSignal.getState().notify(kind, orderNumber);
 }
 
-function buildSnapshot(chargePfand: boolean, hidePrices: boolean, currency: CurrencyDefinition): CustomerCartPayload {
+/** Stand des Warenkorbs für die Kundenanzeige; von der Währung zählt nur der Rundungsschritt. */
+export function buildSnapshot(chargePfand: boolean, hidePrices: boolean, currency: StepCurrency): CustomerCartPayload {
   const state = useCartStore.getState();
 
   const items: CustomerCartItem[] = state.items.map((item) => ({
@@ -113,12 +113,18 @@ export function useCustomerDisplayBroadcast(
   isConnected: boolean,
   chargePfand: boolean,
   hidePrices: boolean,
-  currency: CurrencyDefinition,
+  /**
+   * Rundungsschritt der Gerätewährung. Eine Zahl, kein Objekt: wird die
+   * Geräte-Organisation geladen, bleibt sie für EUR gleich — keine zusätzliche
+   * gleiche Sendung an die Kundenanzeige.
+   */
+  roundingStep: number,
 ) {
   const lastSnapshotRef = useRef<CustomerCartPayload | null>(null);
 
   useEffect(() => {
     if (!socket || !isConnected) return;
+    const currency: StepCurrency = { roundingStep };
 
     let timer: ReturnType<typeof setTimeout> | null = null;
     let lastEmitAt = 0;
@@ -179,5 +185,5 @@ export function useCustomerDisplayBroadcast(
       unsubCart();
       unsubCompleted();
     };
-  }, [socket, isConnected, chargePfand, hidePrices, currency]);
+  }, [socket, isConnected, chargePfand, hidePrices, roundingStep]);
 }

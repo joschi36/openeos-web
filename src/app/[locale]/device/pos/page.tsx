@@ -250,7 +250,7 @@ function PosApp() {
   // „Nur Bons“: kein Pfand (keine Beträge, keine Auszahlung).
   const chargePfand =
     !orderOnly && resolveChargePfand(orgSettings?.pfand, context?.kind === 'table' ? 'table' : 'counter');
-  useCustomerDisplayBroadcast(socket, isConnected, chargePfand, orderOnly, currency);
+  useCustomerDisplayBroadcast(socket, isConnected, chargePfand, orderOnly, currency.roundingStep);
 
   const orderingMode = effectiveOrderingMode(
     activeEvent?.settings?.orderingMode || orgSettings?.pos?.orderingMode,

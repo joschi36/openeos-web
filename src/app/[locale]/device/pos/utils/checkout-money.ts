@@ -10,6 +10,9 @@ import { cartItemsTotal, cartPfandOffset, cartPfandTotal, type CartContents } fr
 
 const fromCents = (cents: number) => cents / 100;
 
+/** Was die Rechnungen hier von der Währung brauchen: nur den Rundungsschritt. */
+export type StepCurrency = Pick<CurrencyDefinition, 'roundingStep'>;
+
 export interface DueParts {
   /** Waren (ohne Pfand). */
   goods: number;
@@ -25,7 +28,7 @@ export interface DueParts {
  * Rundungsschritt der Währung (wie die API beim Anlegen), danach das
  * Trinkgeld. `rounding` = Rundungsbetrag (rund − roh).
  */
-export function checkoutDue(parts: DueParts, currency: CurrencyDefinition): { due: number; rounding: number } {
+export function checkoutDue(parts: DueParts, currency: StepCurrency): { due: number; rounding: number } {
   const baseCents = Math.max(0, toCents(parts.goods) + toCents(parts.pfand ?? 0) - toCents(parts.discount ?? 0));
   const roundedCents = toCents(roundToStep(fromCents(baseCents), currency.roundingStep));
   return {
@@ -41,7 +44,7 @@ export function checkoutDue(parts: DueParts, currency: CurrencyDefinition): { du
  * Betrags bei der API kann die Kasse das nicht sicher vorausrechnen. Dort
  * mindert ein Rabatt nur die neuen Positionen.
  */
-export function discountReachesOpenOrders(currency: CurrencyDefinition): boolean {
+export function discountReachesOpenOrders(currency: StepCurrency): boolean {
   return currency.roundingStep <= 0.01;
 }
 
@@ -52,7 +55,7 @@ export function discountReachesOpenOrders(currency: CurrencyDefinition): boolean
  * der Rabatt auf dem Schritt (sonst AMOUNT_NOT_ON_STEP) und bleibt ganz bei
  * der neuen Bestellung.
  */
-export function discountLimit(goods: number, sentDiscountable: number, currency: CurrencyDefinition): number {
+export function discountLimit(goods: number, sentDiscountable: number, currency: StepCurrency): number {
   if (discountReachesOpenOrders(currency)) return goods + sentDiscountable;
   const stepCents = toCents(currency.roundingStep);
   return fromCents(Math.floor(Math.max(0, toCents(goods)) / stepCents) * stepCents);
@@ -69,7 +72,7 @@ export function cartNetPfand(cart: CartContents, chargePfand: boolean): number {
  * ohne Rundung (EUR) bis zum Warenwert wie bisher, mit Rundung bis zum auf
  * den Schritt abgerundeten Warenwert.
  */
-export function cartDiscount(cart: CartContents, currency: CurrencyDefinition): number {
+export function cartDiscount(cart: CartContents, currency: StepCurrency): number {
   const requested = cart.appliedVouchers.reduce((sum, v) => sum + v.amount, 0);
   return Math.min(requested, discountLimit(cartItemsTotal(cart.items), 0, currency));
 }
@@ -79,7 +82,7 @@ export function cartDiscount(cart: CartContents, currency: CurrencyDefinition): 
  * derselbe Betrag wie im Kassieren-Blatt ohne offene Bestellungen.
  * EUR: Warenwert − Rabatt (nie negativ) + Pfand wie bisher.
  */
-export function cartDue(cart: CartContents, chargePfand: boolean, currency: CurrencyDefinition): number {
+export function cartDue(cart: CartContents, chargePfand: boolean, currency: StepCurrency): number {
   return checkoutDue(
     { goods: cartItemsTotal(cart.items), pfand: cartNetPfand(cart, chargePfand), discount: cartDiscount(cart, currency) },
     currency,
