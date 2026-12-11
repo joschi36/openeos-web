@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Checkbox, EmptyState, Icon, Spinner } from '@openeos/ui';
+import { useDeviceCapability } from '@/hooks/use-api-capability';
 import { useDeviceApiErrorMessage } from '@/hooks/use-api-error-message';
 import { useFormatPrice } from '@/hooks/use-format-price';
 import { deviceTablesApi } from '@/lib/device-tables-api';
@@ -61,6 +62,8 @@ export function OpenOrdersSheet({
   const queryClient = useQueryClient();
   const toast = usePosToast();
   const apiErrorMessage = useDeviceApiErrorMessage();
+  // `requestId`/`expectedTotal` nur, wenn die API sie kennt (`payment-quote`).
+  const serverQuote = useDeviceCapability('payment-quote');
   const { orders, isLoading } = useOpenOrders(eventId, { kind: 'counter' }, isOpen);
 
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
@@ -173,7 +176,7 @@ export function OpenOrdersSheet({
       // Alles oder nichts: eine Sammelzahlung statt einer Schleife je Bestellung.
       const batch = await deviceTablesApi.payBatch({
         orderIds: paidIds,
-        ...batchPaymentFields(result),
+        ...batchPaymentFields(result, { serverQuote }),
       });
       tse = reportTse((batch.data?.payments ?? []).map((p) => p.tse));
     } catch (error) {

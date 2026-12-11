@@ -16,8 +16,14 @@
  * - `rounding`: die API rundet auf den Schritt der Währung (CHF 0.05) und
  *   prüft Beträge darauf. Ohne sie gilt überall der Schritt 0.01
  *   (`effectiveCurrency`), die Kasse rechnet dann wie vorher.
+ * - `payment-quote`: Zahlbetrag offener Bestellungen von der API
+ *   (`POST /device-api/orders/quote`), `expectedTotal` und `requestId` bei
+ *   Zahlungen, Wiederholung (`replayed`/`paymentReplayed`), Prüfhinweis an
+ *   Bestellungen (`?reviewRequired=true`, `review/resolve`). Ohne sie
+ *   kassiert die Kasse den lokal gerechneten Betrag und sendet die Zahlung
+ *   wie vorher; die Bestellliste zeigt keinen Prüf-Filter.
  */
-export type ApiCapability = 'currency' | 'tax-rates' | 'rounding';
+export type ApiCapability = 'currency' | 'tax-rates' | 'rounding' | 'payment-quote';
 
 /** Alles, was eine `capabilities`-Liste tragen kann (Organisation, Geräte-Organisation). */
 export interface CapabilitySource {

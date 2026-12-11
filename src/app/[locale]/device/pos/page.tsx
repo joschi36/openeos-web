@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banner, Icon, Spinner } from '@openeos/ui';
 import { isIntegrationEnabled } from '@/config/integrations';
 import { useDeviceApiErrorMessage } from '@/hooks/use-api-error-message';
+import { useDeviceCapability } from '@/hooks/use-api-capability';
 import { useDeviceCurrency } from '@/hooks/use-device-currency';
 import { useCustomerDisplayBroadcast } from '@/hooks/use-customer-display-broadcast';
 import { useDeviceSocket, type BroadcastMessage } from '@/hooks/use-device-socket';
@@ -139,6 +140,8 @@ function PosApp() {
   const toast = usePosToast();
   const queryClient = useQueryClient();
   const currency = useDeviceCurrency();
+  // API mit Abfrage des Zahlbetrags, expectedTotal/requestId und Wiederholung.
+  const serverQuote = useDeviceCapability('payment-quote');
   const apiErrorMessage = useDeviceApiErrorMessage();
   const {
     deviceName,
@@ -338,8 +341,9 @@ function PosApp() {
         : t('cartV2.contextCounter');
 
   const totals = checkoutTotals(cart, chargePfand, sentOrders, currency);
-  // Zahlbetrag: offene Bestellungen kommen von der API (Abfrage), sonst lokal.
-  const payable = usePayableDue({ open: sheet === 'pay', totals, currency });
+  // Zahlbetrag: offene Bestellungen kommen von der API (Abfrage, nur mit
+  // `payment-quote`), sonst lokal.
+  const payable = usePayableDue({ open: sheet === 'pay', totals, currency, serverQuote });
 
   const checkout = usePosCheckout({
     eventId,
@@ -350,6 +354,7 @@ function PosApp() {
     contextLabel,
     orderOnly,
     onTotalMismatch: payable.applyMismatch,
+    serverQuote,
     onTableInvalid: () => {
       if (!tablesEnabled) return;
       setCarryDefault(true);

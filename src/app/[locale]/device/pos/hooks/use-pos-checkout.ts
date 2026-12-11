@@ -74,6 +74,12 @@ interface CheckoutContext {
    * damit das Kassieren-Blatt ihn zeigt.
    */
   onTotalMismatch?: (due: number) => void;
+  /**
+   * Die API meldet `payment-quote`: Zahlungen tragen `requestId` und
+   * `expectedTotal`, ein Rabatt darf mit Rundung auch offene Bestellungen
+   * mindern. Ohne: Zahlung wie vorher.
+   */
+  serverQuote: boolean;
 }
 
 export interface CheckoutTotals {
@@ -180,6 +186,7 @@ export function usePosCheckout({
   onTableInvalid,
   orderOnly = false,
   onTotalMismatch,
+  serverQuote,
 }: CheckoutContext) {
   const t = useTranslations('pos');
   const locale = useLocale();
@@ -361,9 +368,9 @@ export function usePosCheckout({
 
     const charged = totals.due > 0 && result.method !== 'free';
     const reason = cart.appliedVouchers.map((v) => v.name).join(', ');
-    // Sammelzahlung: mit `requestId` und `expectedTotal`.
+    // Sammelzahlung: mit `requestId` und `expectedTotal` (nur mit `payment-quote`).
     const payment: Omit<PaymentsBatchData, 'orderIds'> = {
-      ...batchPaymentFields(result),
+      ...batchPaymentFields(result, { serverQuote }),
       // Mit offenen Bestellungen läuft der Rabatt über die Zahlung (über alle verteilt).
       ...(hasOpen && totals.discount > 0
         ? { discountAmount: Math.round(totals.discount * 100) / 100, discountReason: reason }

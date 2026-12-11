@@ -3,6 +3,7 @@ import type { CurrencyDefinition } from '@/lib/money/types';
 import { cartItemsTotal, cartPfandOffset, cartPfandTotal, type CartContents } from '@/stores/cart-store';
 import { newChargeRequestId } from './pay-result';
 import type { PayResult } from '../components/pay-sheet';
+import type { BatchQuoteData } from '@/types/table';
 
 /*
  * Zahlbetrag der Kasse. Den Betrag bucht die API (CHF: auf 0.05 gerundet);
@@ -150,6 +151,80 @@ export function payableDue(input: PayableInput): number | null {
   if (!hasOpen) return fresh;
   if (input.quotedOpen === null) return null;
   return fromCents(toCents(input.quotedOpen) + toCents(fresh));
+}
+
+/**
+ * Body der Abfrage `POST /device-api/orders/quote` für die offenen
+ * Bestellungen (der Rabatt-Rest nach den neuen Positionen, `discountSplit`).
+ * `null`: keine Abfrage — keine offenen Bestellungen oder die API meldet
+ * `payment-quote` nicht (`serverQuote`; eine ältere API kennt den Endpunkt nicht).
+ */
+export function quoteRequest(
+  totals: { openOrderIds: string[]; discount: number; goods: number; hasNewItems: boolean },
+  serverQuote: boolean,
+): BatchQuoteData | null {
+  if (!serverQuote || totals.openOrderIds.length === 0) return null;
+  const { forOpen } = discountSplit(totals.discount, totals.goods, totals.hasNewItems);
+  return { orderIds: totals.openOrderIds, ...(forOpen > 0 ? { discountAmount: forOpen } : {}) };
+}
+
+/**
+ * Was das Kassieren-Blatt zeigt und ob es kassieren darf. Ohne Abfrage der
+ * API (`serverQuote` aus): der lokal gerechnete Betrag (`totals.due`), nie
+ * gesperrt — wie bisher. Mit Abfrage: ein Betrag der API (`override` nach
+ * PAYABLE_TOTAL_MISMATCH) geht vor, sonst `payableDue`; solange die Abfrage
+ * läuft oder scheiterte, eine gerundete Schätzung, gesperrt.
+ */
+export function payableState(input: {
+  serverQuote: boolean;
+  totals: { due: number; goods: number; pfand: number; discount: number; hasNewItems: boolean; openOrderIds: string[] };
+  currency: CurrencyDefinition;
+  quote: { due: number | null; pending: boolean; error: boolean; fetching: boolean };
+  override: number | null;
+}): { due: number; blocked: boolean; error: boolean } {
+  const { serverQuote, totals, currency, quote, override } = input;
+  if (!serverQuote) return { due: totals.due, blocked: false, error: false };
+  const hasOpen = totals.openOrderIds.length > 0;
+  const computed = payableDue({
+    currency,
+    goods: totals.goods,
+    pfand: totals.pfand,
+    discount: totals.discount,
+    hasNewItems: totals.hasNewItems,
+    quotedOpen: hasOpen ? quote.due : null,
+    hasOpen,
+  });
+  return {
+    // Solange die Abfrage läuft, nur eine gerundete Schätzung (nicht kassierbar: `blocked`);
+    // nie der ungerundete lokale Betrag.
+    due: override ?? computed ?? roundedPayable(totals.due, currency),
+    blocked: hasOpen && override === null && (quote.pending || quote.error || quote.fetching),
+    error: hasOpen && override === null && quote.error,
+  };
+}
+
+/**
+ * Ergebnis des Kassieren-Blatts für die Belastung. Mit `payment-quote`
+ * (`serverQuote`): `expectedTotal` (der angezeigte Betrag), Bestellungen und
+ * Zahlbetrag der Belastung (`stampCharge`) und die `requestId` — bei
+ * „Erneut speichern“ die des ersten Versuchs. Ohne: unverändert wie bisher
+ * (keine neuen Felder, keine Kennung).
+ */
+export function prepareCharge(
+  result: PayResult,
+  charge: { serverQuote: boolean; due: number; orderIds?: string[]; pendingRequestId: string | null },
+  make: () => string = newChargeRequestId,
+): PayResult {
+  if (!charge.serverQuote) return result;
+  const withTotal = stampCharge(
+    {
+      ...result,
+      expectedTotal:
+        result.expectedTotal ?? expectedTotalOf({ due: charge.due, tip: result.tip, tokenValue: result.tokenValue ?? 0 }),
+    },
+    { orderIds: charge.orderIds, due: charge.due },
+  );
+  return withChargeRequestId(withTotal, charge.pendingRequestId, make);
 }
 
 /**

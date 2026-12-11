@@ -20,6 +20,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/auth-store';
 import { ordersApi, eventsApi } from '@/lib/api-client';
 import { useLocaleFormat } from '@/hooks/use-locale-format';
+import { useOrgCapability } from '@/hooks/use-api-capability';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useApiErrorMessage } from '@/hooks/use-api-error-message';
 import { useOperatingMode } from '@/hooks/use-operating-mode';
@@ -28,7 +29,7 @@ import { toast } from '@/components/shared/toast';
 import { saveBlob } from '@/lib/dsfinvk';
 import { getOrderChannel, type Order, type OrderChannel, type OrdersExportVariant } from '@/types/order';
 import type { HistoryPaymentFilter } from '@/types/order-history';
-import { STATUS_FILTERS, paymentIcon, paymentKey } from '@/utils/order-history';
+import { STATUS_FILTERS, orderReviewVisible, paymentIcon, paymentKey } from '@/utils/order-history';
 import { OrderDetailModal, displayStatusBadge } from './order-detail-modal';
 import {
   AdminFilterBar,
@@ -97,6 +98,8 @@ export function OrdersList() {
   // „Nur Bons“: OpenEOS erfasst kein Geld — keine Beträge, keine Zahlungen
   // (wie in der Auswertung).
   const orderOnly = useOperatingMode().ordersOnly;
+  // Prüfhinweise nur mit `payment-quote` (eine ältere API lehnt den Filter ab).
+  const showReview = orderReviewVisible({ capable: useOrgCapability('payment-quote'), orderOnly });
 
   // Every filter change invalidates the current page — always jump back to page 1.
   const updateFilter = <T,>(setter: (value: T) => void) => (value: T) => {
@@ -141,7 +144,7 @@ export function OrdersList() {
   if (channelFilter !== 'all') Object.assign(filterParams, channelQuery[channelFilter]);
   if (dateFrom) filterParams.dateFrom = dateFrom;
   if (dateTo) filterParams.dateTo = dateTo;
-  if (reviewOnly && !orderOnly) filterParams.reviewRequired = 'true';
+  if (reviewOnly && showReview) filterParams.reviewRequired = 'true';
 
   const listParams: Record<string, string> = {
     ...filterParams,
@@ -304,7 +307,7 @@ export function OrdersList() {
           <span className="orders-list__status">
             <span className={displayStatusBadge[display]}>{t(`orders.displayStatus.${display}`)}</span>
             {order.isTest && <TestBadge label={t('orders.test')} />}
-            {order.metadata?.reviewRequired === true && !orderOnly && (
+            {order.metadata?.reviewRequired === true && showReview && (
               <span
                 className="badge badge--warning"
                 data-testid="order-review-badge"
@@ -383,7 +386,7 @@ export function OrdersList() {
     !!dateFrom,
     !!dateTo,
     eventFilter !== 'all',
-    reviewOnly && !orderOnly,
+    reviewOnly && showReview,
   ].filter(Boolean).length;
   const resetFilters = () => {
     setStatusFilter('all');
@@ -425,7 +428,7 @@ export function OrdersList() {
             <SummaryTile label={t('orders.summary.revenue')} value={formatCurrency(summary.revenue)} accent />
             <SummaryTile label={t('orders.summary.average')} value={formatCurrency(summary.average)} />
             <SummaryTile label={t('orders.summary.pfand')} value={formatCurrency(summary.pfand)} />
-            {summary.reviewRequired > 0 && (
+            {showReview && summary.reviewRequired > 0 && (
               <SummaryTile label={t('orders.summary.reviewRequired')} value={String(summary.reviewRequired)} warn />
             )}
           </>
@@ -534,7 +537,7 @@ export function OrdersList() {
           <option value="online">{t('orders.channel.online')}</option>
         </Select>
 
-        {!orderOnly && (
+        {showReview && (
           <button
             type="button"
             className={reviewOnly ? 'btn btn--secondary' : 'btn btn--ghost'}

@@ -144,14 +144,17 @@ test.describe('expectedTotal', () => {
   });
 
   test('is sent with the requestId on batch payments', () => {
-    const fields = batchPaymentFields({ method: 'card', tip: 0, requestId: 'r-1', expectedTotal: 12.35 });
+    const serverQuote = { serverQuote: true };
+    const fields = batchPaymentFields({ method: 'card', tip: 0, requestId: 'r-1', expectedTotal: 12.35 }, serverQuote);
     expect(fields).toMatchObject({ paymentMethod: 'card', requestId: 'r-1', expectedTotal: 12.35 });
     // ohne beides (Altdaten im sessionStorage) wie bisher
-    expect(batchPaymentFields({ method: 'card', tip: 0 })).toEqual({ paymentMethod: 'card' });
+    expect(batchPaymentFields({ method: 'card', tip: 0 }, serverQuote)).toEqual({ paymentMethod: 'card' });
   });
 
   test('create-and-pay keeps expectedTotal but never sends requestId', () => {
-    const payment = createAndPayFields(batchPaymentFields({ method: 'card', tip: 0, requestId: 'r-1', expectedTotal: 12.35 }));
+    const payment = createAndPayFields(
+      batchPaymentFields({ method: 'card', tip: 0, requestId: 'r-1', expectedTotal: 12.35 }, { serverQuote: true }),
+    );
     expect(payment).toMatchObject({ expectedTotal: 12.35 });
     expect('requestId' in payment).toBe(false);
   });

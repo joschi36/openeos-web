@@ -17,6 +17,7 @@ import {
   type ChoiceOption,
 } from '@openeos/ui';
 import { useDeviceOperatingMode } from '@/hooks/use-operating-mode';
+import { useDeviceCapability } from '@/hooks/use-api-capability';
 import { useDeviceCurrency } from '@/hooks/use-device-currency';
 import { useFormatPrice } from '@/hooks/use-format-price';
 import { deviceApi } from '@/lib/api-client';
@@ -30,13 +31,11 @@ import { toCents } from '@/lib/money/rounding';
 import { errorReason } from '../hooks/use-pos-checkout';
 import { usePosCompact } from '../hooks/use-pos-compact';
 import {
-  expectedTotalOf,
   isCashReceivedValid,
   isManualDiscountValid,
   parseCustomTip,
   payErrorAction,
-  stampCharge,
-  withChargeRequestId,
+  prepareCharge,
 } from '../utils/checkout-money';
 import { useSumupCheckout } from '../hooks/use-sumup-checkout';
 import { PosSheet } from './pos-sheet';
@@ -214,6 +213,8 @@ export function PaySheet({
   const tApiErrors = useTranslations('apiErrors');
   const formatPrice = useFormatPrice();
   const currency = useDeviceCurrency();
+  // API mit expectedTotal/requestId: nur dann stempelt das Blatt die Belastung.
+  const serverQuote = useDeviceCapability('payment-quote');
   // Demo-Veranstaltung: wird nie aktiviert — eigener Hinweis ohne „gelöscht“.
   const demo = usePosDemo();
   const compact = usePosCompact();
@@ -271,16 +272,13 @@ export function PaySheet({
     // Wiederholung („Erneut speichern“): requestId und expectedTotal des
     // ersten Versuchs bleiben. Sonst: Betrag der Anzeige, neue Kennung.
     // Bestellungen und Betrag der Belastung werden mitgespeichert (`stampCharge`).
-    const withTotal: PayResult = stampCharge(
-      {
-        ...withTokens,
-        expectedTotal:
-          withTokens.expectedTotal ??
-          expectedTotalOf({ due: amount, tip: withTokens.tip, tokenValue: withTokens.tokenValue ?? 0 }),
-      },
-      { orderIds: chargeOrderIds, due: amount },
-    );
-    const result = withChargeRequestId(withTotal, pendingRequestId.current);
+    // Nur mit `payment-quote`; sonst bleibt das Ergebnis wie bisher.
+    const result = prepareCharge(withTokens, {
+      serverQuote,
+      due: amount,
+      orderIds: chargeOrderIds,
+      pendingRequestId: pendingRequestId.current,
+    });
     pendingRequestId.current = result.requestId ?? null;
     setBusy(true);
     try {
@@ -308,7 +306,8 @@ export function PaySheet({
   const sumup = useSumupCheckout(({ transactionId }) => {
     // Was beim Start am Lesegerät belastet wurde, nicht der Stand bei Erfolg:
     // während des Wartens kann sich Betrag oder Bestellungen ändern (Gastbestellung).
-    const started = sumupStarted.current;
+    // Ohne `payment-quote` wie bisher: Trinkgeld des Blatts bei Erfolg.
+    const started = serverQuote ? sumupStarted.current : null;
     void run(
       started
         ? {

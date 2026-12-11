@@ -16,6 +16,7 @@ import {
 import { Badge, Banner, Button, Icon, Spinner } from '@openeos/ui';
 import { useMutation } from '@tanstack/react-query';
 
+import { useDeviceCapability } from '@/hooks/use-api-capability';
 import { useDeviceApiErrorMessage } from '@/hooks/use-api-error-message';
 import { useFormatPrice } from '@/hooks/use-format-price';
 
@@ -73,6 +74,8 @@ export function OrderDetailSheet({
   const formatPrice = useFormatPrice();
   const toast = usePosToast();
   const apiErrorMessage = useDeviceApiErrorMessage();
+  // `requestId`/`expectedTotal` nur, wenn die API sie kennt (`payment-quote`).
+  const serverQuote = useDeviceCapability('payment-quote');
   const invalidate = useInvalidateOrders();
   const gate = useRefundGate();
   const { data: order, isLoading } = useOrderDetail(orderId);
@@ -137,7 +140,7 @@ export function OrderDetailSheet({
     try {
       const batch = await deviceTablesApi.payBatch({
         orderIds: [order.id],
-        ...batchPaymentFields(result),
+        ...batchPaymentFields(result, { serverQuote }),
       });
       tse = reportTse((batch.data?.payments ?? []).map((p) => p.tse));
     } catch (error) {
