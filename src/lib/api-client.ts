@@ -61,6 +61,11 @@ export async function apiExceptionFromResponse(response: Response): Promise<ApiE
   return new ApiException(code, message, response.status, details, reason, params);
 }
 
+/** Pfad der Steuersätze einer Organisation; `scope=country` nur, wenn verlangt. */
+export function taxRatesPath(organizationId: string, scope?: 'country'): string {
+  return `/organizations/${organizationId}/tax-rates${scope ? `?scope=${scope}` : ''}`;
+}
+
 /** Dateiname aus `Content-Disposition` (`filename="…"` oder `filename*=UTF-8''…`). */
 export function filenameFromDisposition(header: string | null): string | null {
   if (!header) return null;
@@ -477,10 +482,14 @@ export const organizationsApi = {
   delete: (id: string) =>
     apiClient.delete(`/organizations/${id}`),
 
-  /** Umsatzsteuersätze, die die Organisation heute wählen darf. */
-  getTaxRates: (id: string) =>
+  /**
+   * Umsatzsteuersätze, die die Organisation heute wählen darf; mit
+   * `scope: 'country'` die heute gültigen Sätze des Landes unabhängig vom
+   * Steuerstatus. Nur mit der Fähigkeit `tax-rates` (src/lib/api-capabilities.ts).
+   */
+  getTaxRates: (id: string, scope?: 'country') =>
     apiClient.get<ApiResponse<import('@/lib/money/types').TaxRateOption[]>>(
-      `/organizations/${id}/tax-rates`,
+      taxRatesPath(id, scope),
     ),
 
   /**
@@ -1890,6 +1899,8 @@ export const deviceApi = {
         country?: string | null;
         currency?: import('@/lib/money/types').CurrencyDefinition;
         taxRates?: import('@/lib/money/types').TaxRateOption[];
+        /** Fähigkeiten des API-Stands (src/lib/api-capabilities.ts); fehlt bei älterer API. */
+        capabilities?: string[];
         operatingMode?: import('@/lib/operating-mode').OperatingMode;
         operatingModeLegacy?: boolean;
         operatingModeSince?: string | null;

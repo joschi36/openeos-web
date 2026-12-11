@@ -12,7 +12,15 @@ import { useApiErrorMessage } from '@/hooks/use-api-error-message';
 import { useLocaleFormat } from '@/hooks/use-locale-format';
 import { adminOrganizationKeys } from '@/hooks/use-organizations';
 import { adminApi } from '@/lib/api-client';
-import { CURRENCIES, REGISTRY_CURRENCY_CODES, countryChangeCurrencyField, currencyLabel } from '@/config/org-options';
+import {
+  CURRENCIES,
+  REGISTRY_CURRENCY_CODES,
+  countryChangeBody,
+  countryChangeCurrencyField,
+  currencyLabel,
+} from '@/config/org-options';
+import { useOrgCapability } from '@/hooks/use-api-capability';
+import { hasCapability } from '@/lib/api-capabilities';
 import { countryName } from '@/lib/countries';
 import {
   OPERATING_MODE_REASON_MAX,
@@ -46,6 +54,9 @@ export function OperatingModeModal({ organization, onClose }: OperatingModeModal
   const { formatDateTime } = useLocaleFormat();
   const queryClient = useQueryClient();
   const organizationId = organization?.id ?? '';
+  // Währung beim Landwechsel und Übersteuerung nur mit einer API, die sie kennt
+  // (Fähigkeit `currency`); eine ältere API lehnt das Feld `currency` mit 400 ab.
+  const currencyCapable = useOrgCapability('currency') || hasCapability(organization, 'currency');
 
   const query = useQuery({
     queryKey: ['admin-operating-mode', organizationId],
@@ -88,7 +99,7 @@ export function OperatingModeModal({ organization, onClose }: OperatingModeModal
     country !== (state?.country ?? organization?.country),
     currentCurrency,
   );
-  const showCountryCurrency = countryField.show;
+  const showCountryCurrency = currencyCapable && countryField.show;
   const newCountryCurrency = countryField.preset;
 
   useEffect(() => {
@@ -127,11 +138,15 @@ export function OperatingModeModal({ organization, onClose }: OperatingModeModal
   const saveCountry = useMutation({
     mutationFn: async () =>
       (
-        await adminApi.setOrganizationCountry(organizationId, {
-          country,
-          ...(showCountryCurrency ? { currency: countryCurrency } : {}),
-          reason: countryReason.trim(),
-        })
+        await adminApi.setOrganizationCountry(
+          organizationId,
+          countryChangeBody({
+            country,
+            reason: countryReason.trim(),
+            currencyCapable,
+            currency: showCountryCurrency ? countryCurrency : null,
+          }),
+        )
       ).data,
     onSuccess: () => {
       if (showCountryCurrency) setSavedCurrency(countryCurrency);
@@ -313,7 +328,8 @@ export function OperatingModeModal({ organization, onClose }: OperatingModeModal
             </div>
           </section>
 
-          {/* ── Währung (Übersteuerung) ── */}
+          {/* ── Währung (Übersteuerung, nur mit der Fähigkeit `currency`) ── */}
+          {currencyCapable && (
           <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <h3 style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>{t('currencyTitle')}</h3>
             <p style={{ margin: 0, fontSize: 12, color: 'var(--ink-faint)' }}>
@@ -350,6 +366,7 @@ export function OperatingModeModal({ organization, onClose }: OperatingModeModal
               </button>
             </div>
           </section>
+          )}
 
           {history.length > 0 && (
             <div className="mode-history">

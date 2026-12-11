@@ -6,6 +6,16 @@
  * Europe/Berlin; Sätze werden nie bearbeitet oder gelöscht.
  */
 import { normalizeCountry } from '@/lib/countries';
+import { ApiException } from '@/types/api';
+
+/**
+ * Kennt die API die Steuersatz-Verwaltung nicht (ältere API ohne die
+ * Fähigkeit `tax-rates`: 404 auf `/admin/tax-rates`)? Dann zeigt die Seite
+ * einen Hinweis statt eines Fehlers und fragt nicht erneut.
+ */
+export function adminTaxRatesUnsupported(error: unknown): boolean {
+  return error instanceof ApiException && error.status === 404;
+}
 
 /** Reihenfolge wie die API (LABEL_ORDER) und die Auswahl. */
 export const ADMIN_TAX_LABEL_ORDER = ['standard', 'reduced', 'special', 'zero', 'zeroNotTaxable', 'exempt'] as const;

@@ -98,7 +98,7 @@ export function MenuImportSection({ eventId, onClose, onWideChange }: MenuImport
   const currentOrganization = useAuthStore((state) => state.currentOrganization);
   const organizationId = currentOrganization?.organizationId ?? '';
 
-  const { data: apiTaxRates, isError: taxRatesError } = useTaxRates(organizationId || undefined);
+  const { data: apiTaxRates, isError: taxRatesError, legacy: legacyTaxRates } = useTaxRates(organizationId || undefined);
   const taxRates = useMemo(() => productRateOptions(apiTaxRates ?? []), [apiTaxRates]);
   const { data: pfandTypes } = usePfandTypes(organizationId || undefined);
   const { data: categories, isLoading: categoriesLoading } = useCategories(eventId);
@@ -910,7 +910,7 @@ export function MenuImportSection({ eventId, onClose, onWideChange }: MenuImport
             onClick={apply}
             disabled={
               !build ||
-              !apiTaxRates ||
+              (!legacyTaxRates && !apiTaxRates) ||
               build.data.products.length === 0 ||
               problemCount > 0 ||
               applyImport.isPending

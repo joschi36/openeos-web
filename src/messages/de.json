@@ -3478,6 +3478,10 @@
         "title": "Keine Steuersätze",
         "description": "Es sind noch keine Steuersätze angelegt."
       },
+      "unsupported": {
+        "title": "Steuersätze brauchen ein API-Update",
+        "description": "Diese API-Version verwaltet Steuersätze noch nicht. Die Formulare nutzen bis dahin die feste Liste."
+      },
       "fields": {
         "replaces": "Ersetzt",
         "country": "Land",

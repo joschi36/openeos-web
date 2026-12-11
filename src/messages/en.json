@@ -1929,6 +1929,10 @@
         "title": "No tax rates",
         "description": "No tax rates have been created yet."
       },
+      "unsupported": {
+        "title": "Tax rates need an API update",
+        "description": "This API version does not manage tax rates yet. Until then, the forms use the built-in list."
+      },
       "fields": {
         "replaces": "Replaces",
         "country": "Country",

@@ -17,6 +17,7 @@ import { useApiErrorMessage } from '@/hooks/use-api-error-message';
 import {
   ADMIN_TAX_LABEL_ORDER,
   REPLACES_NONE,
+  adminTaxRatesUnsupported,
   adminToday,
   buildCloseTaxRateBody,
   buildCreateTaxRateBody,
@@ -55,6 +56,15 @@ export function AdminTaxRatesContainer() {
   const today = adminToday();
 
   if (query.isLoading) return <ListLoading />;
+  if (query.isError && adminTaxRatesUnsupported(query.error)) {
+    return (
+      <ListEmpty
+        title={t('unsupported.title')}
+        description={t('unsupported.description')}
+        icon={<Icon name="shield" size={28} />}
+      />
+    );
+  }
   if (query.isError) return <ListError onRetry={() => query.refetch()} />;
 
   const dayFormat = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });

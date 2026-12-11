@@ -16,6 +16,7 @@ import { useLocaleFormat } from '@/hooks/use-locale-format';
 import { useOrgCurrency } from '@/hooks/use-org-currency';
 import { useOrganization } from '@/hooks/use-organizations';
 import { useTaxRates } from '@/hooks/use-tax-rates';
+import { legacyTaxRateOptions } from '@/lib/tax-rate-options';
 import { useProducts } from '@/hooks/use-products';
 import { useCreateTokenType, useUpdateTokenType } from '@/hooks/use-token-types';
 import {
@@ -94,9 +95,13 @@ function TokenTypeForm({
   const { data: organization } = useOrganization(organizationId);
   const vatExempt = organization?.settings?.vatExempt;
   const country = organization?.country;
-  const { data: apiTaxRates, isError: taxRatesError } = useTaxRates(organizationId);
-  const taxRatesUnavailable = !apiTaxRates;
-  const rates = useMemo(() => singlePurposeRates(apiTaxRates ?? []), [apiTaxRates]);
+  const { data: apiTaxRates, isError: taxRatesError, legacy } = useTaxRates(organizationId);
+  const taxRatesUnavailable = !legacy && !apiTaxRates;
+  // Ältere API: feste Liste mit dem Land der Organisation (ohne Anschrift), wie bisher.
+  const rates = useMemo(
+    () => singlePurposeRates(legacy ? legacyTaxRateOptions({ country, settings: { vatExempt } }) : (apiTaxRates ?? [])),
+    [legacy, country, vatExempt, apiTaxRates],
+  );
   const kindKeys = tokenKindTextKeys(country);
   // Einzweck nur, wo es Sätze gibt (nicht als Kleinunternehmer) — ein
   // bestehender Einzweck-Typ bleibt sichtbar, damit nichts verschwindet.

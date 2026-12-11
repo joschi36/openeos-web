@@ -58,6 +58,29 @@ export function defaultCurrency(country: string | null | undefined): string {
   return allowedCurrencies(country)[0];
 }
 
+/** Body für `PATCH /admin/organizations/:id/country`. */
+export interface CountryChangeBody {
+  country: string;
+  currency?: string;
+  reason: string;
+}
+
+/**
+ * Body des Landwechsels (Support). Die Währung geht nur mit, wenn die API
+ * die Fähigkeit `currency` meldet und das Währungsfeld sichtbar ist — eine
+ * ältere API lehnt unbekannte Felder mit 400 ab.
+ */
+export function countryChangeBody(input: {
+  country: string;
+  reason: string;
+  currencyCapable: boolean;
+  /** Gewählte Währung, wenn das Währungsfeld sichtbar ist; sonst `null`. */
+  currency: string | null;
+}): CountryChangeBody {
+  const { country, reason, currencyCapable, currency } = input;
+  return currencyCapable && currency ? { country, currency, reason } : { country, reason };
+}
+
 /**
  * Anzeigename einer Waehrung in der Sprache der Oberflaeche
  * ("CHF Schweizer Franken" / "CHF Swiss Franc"). Die festen Labels oben

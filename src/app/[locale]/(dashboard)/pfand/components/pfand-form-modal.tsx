@@ -12,7 +12,8 @@ import { useCreatePfandType, useUpdatePfandType } from '@/hooks/use-pfand-types'
 import { useOrganization } from '@/hooks/use-organizations';
 import { useOrgCurrency } from '@/hooks/use-org-currency';
 import { useTaxRates } from '@/hooks/use-tax-rates';
-import { defaultPfandVatRate, pfandRateOptions, pfandSendsVatRate } from '@/lib/tax-rate-options';
+import { useOrgCapability } from '@/hooks/use-api-capability';
+import { pfandQueriesTaxRates, pfandRateSetup } from '@/lib/tax-rate-options';
 import { DialogCloseButton } from '@/components/shared/dialog-close-button';
 import type { PfandType } from '@/types/pfand';
 import { SettingToggle } from '@/components/shared/setting-toggle';
@@ -61,25 +62,27 @@ export function PfandFormModal({ isOpen, organizationId, pfandType, onClose }: P
 
   const { data: organization } = useOrganization(organizationId);
   const vatExempt = organization?.settings?.vatExempt !== false;
-  // Schweiz: Pfand trägt keine Umsatzsteuer — kein Feld, kein vatRate im Request.
-  const sendsVatRate = pfandSendsVatRate(organization?.country);
-  // Ohne Umsatzsteuer (Kleinunternehmer, Standard) wirkt der Satz nicht:
-  // sichtbar, aber gesperrt — wie der Steuersatz im Produktformular. Die
-  // API liefert Kleinunternehmern nur 0 %, nicht die Sätze des Landes; das
-  // Formular sendet den Satz dann nicht: beim Anlegen setzt die API den
-  // Regelsatz des Landes, beim Ändern bleibt der gespeicherte.
-  const rateEditable = sendsVatRate && !vatExempt;
-  const { data: apiTaxRates, isError: taxRatesError } = useTaxRates(rateEditable ? organizationId : undefined);
-  const taxRatesUnavailable = rateEditable && !apiTaxRates;
-  const defaultVatRate = rateEditable ? defaultPfandVatRate(apiTaxRates ?? []) : undefined;
-  const storedRate = pfandType?.vatRate == null ? null : Number(pfandType.vatRate);
-  const vatRateOptions = useMemo(
-    () => pfandRateOptions(rateEditable ? (apiTaxRates ?? []) : [], storedRate),
-    [rateEditable, apiTaxRates, storedRate],
+  // Mit der Fähigkeit `tax-rates` (src/lib/tax-rate-options.ts, pfandRateSetup):
+  // Schweiz ohne Feld (Pfand trägt keine Umsatzsteuer); ohne Umsatzsteuer
+  // (Kleinunternehmer, Standard) wirkt der Satz nicht: sichtbar, aber
+  // gesperrt — wie der Steuersatz im Produktformular. Die API liefert
+  // Kleinunternehmern nur 0 %, nicht die Sätze des Landes; das Formular
+  // sendet den Satz dann nicht: beim Anlegen setzt die API den Regelsatz des
+  // Landes, beim Ändern bleibt der gespeicherte. Ältere API: wie bisher.
+  const capable = useOrgCapability('tax-rates');
+  const { data: apiTaxRates, isError: taxRatesError } = useTaxRates(
+    pfandQueriesTaxRates(capable, organization?.country, vatExempt) ? organizationId : undefined,
   );
+  const storedRate = pfandType?.vatRate == null ? null : Number(pfandType.vatRate);
+  const rateSetup = useMemo(
+    () => pfandRateSetup({ capable, organization, vatExempt, apiRates: apiTaxRates, storedRate }),
+    [capable, organization, vatExempt, apiTaxRates, storedRate],
+  );
+  const { showField: sendsVatRate, editable: rateEditable, sendRate, options: vatRateOptions } = rateSetup;
+  const { defaultRate: defaultVatRate, unavailable: taxRatesUnavailable } = rateSetup;
   const validationSchema = useMemo(
-    () => createPfandSchema(tValidation, rateEditable ? vatRateOptions.map((o) => o.rate) : null),
-    [tValidation, rateEditable, vatRateOptions],
+    () => createPfandSchema(tValidation, sendRate ? vatRateOptions.map((o) => o.rate) : null),
+    [tValidation, sendRate, vatRateOptions],
   );
 
   const createType = useCreatePfandType(organizationId);
@@ -110,9 +113,9 @@ export function PfandFormModal({ isOpen, organizationId, pfandType, onClose }: P
   }, [pfandType, reset, storedRate, defaultVatRate]);
 
   const onSubmit = async (formData: PfandFormData) => {
-    // Den Satz nur senden, wenn er wählbar ist (nicht CH, nicht Kleinunternehmer).
+    // Mit `tax-rates` den Satz nur senden, wenn er wählbar ist (nicht CH, nicht Kleinunternehmer).
     const { vatRate, ...withoutRate } = formData;
-    const data = rateEditable ? { ...withoutRate, vatRate } : withoutRate;
+    const data = sendRate ? { ...withoutRate, vatRate } : withoutRate;
     try {
       if (isEditing && pfandType) {
         await updateType.mutateAsync({ id: pfandType.id, data });

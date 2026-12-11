@@ -1,3 +1,4 @@
+import { countryTaxRates, pfandVatRateOptions, taxRatesFor } from '@/lib/legacy-tax-rates';
 import type { TaxRateOption } from '@/lib/money/types';
 
 /**
@@ -58,4 +59,91 @@ export function pfandRateOptions(rates: TaxRateOption[], storedRate: number | nu
 /** Voreingestellter Pfandsatz: Regelsatz aus der Liste der API, sonst 0 (wie die API). */
 export function defaultPfandVatRate(rates: TaxRateOption[]): number {
   return rates.find((option) => option.labelKey === 'standard')?.rate ?? 0;
+}
+
+/** Was der Rückfall von einer Organisation braucht (Antwort von `GET /organizations/:id`). */
+export interface LegacyTaxRateOrg {
+  country?: string | null;
+  settings?: { vatExempt?: boolean; address?: { country?: string | null } | null } | null;
+}
+
+/** Land wie in den Formularen bisher: `country`, sonst das Land der Anschrift. */
+function legacyCountry(organization: LegacyTaxRateOrg | null | undefined): string | undefined {
+  return organization?.country ?? organization?.settings?.address?.country ?? undefined;
+}
+
+/**
+ * Sätze ohne die Fähigkeit `tax-rates` (ältere API): die feste Liste aus
+ * `src/lib/legacy-tax-rates.ts`, so wie die Formulare sie vorher genutzt
+ * haben. `scope: 'country'`: die Sätze des Landes ohne Blick auf den
+ * Steuerstatus (leer ohne geprüfte Sätze), sonst die wählbaren Sätze.
+ */
+export function legacyTaxRateOptions(
+  organization: LegacyTaxRateOrg | null | undefined,
+  scope?: 'country',
+): TaxRateOption[] {
+  const country = legacyCountry(organization);
+  if (scope === 'country') return countryTaxRates(country) ?? [];
+  return taxRatesFor(country, organization?.settings?.vatExempt);
+}
+
+/** Satzfeld im Pfandformular. */
+export interface PfandRateSetup {
+  /** Feld sichtbar (Schweiz mit der Fähigkeit `tax-rates`: nein, Pfand trägt dort keine Steuer). */
+  showField: boolean;
+  /** Auswahl bedienbar (nicht steuerbefreit). */
+  editable: boolean;
+  /** `vatRate` im Request mitschicken und gegen `options` prüfen. */
+  sendRate: boolean;
+  options: PfandRateOption[];
+  /** Vorgabe für neue Pfandarten; `undefined` = setzt die API. */
+  defaultRate: number | undefined;
+  /** Sätze der API fehlen noch (Laden, Fehler): Speichern sperren. */
+  unavailable: boolean;
+}
+
+/** Fragt das Pfandformular die Sätze bei der API ab? (Nur mit `tax-rates`, außerhalb der Schweiz, steuerpflichtig.) */
+export function pfandQueriesTaxRates(capable: boolean, country: string | null | undefined, vatExempt: boolean): boolean {
+  return capable && pfandSendsVatRate(country) && !vatExempt;
+}
+
+/**
+ * Satzfeld im Pfandformular. Mit der Fähigkeit `tax-rates`: die Sätze der
+ * API, in der Schweiz kein Feld, steuerbefreit kein `vatRate` im Request.
+ * Ohne (ältere API): wie bisher alle Sätze des Landes aus der festen Liste,
+ * gesperrt bei Steuerbefreiung, und der Satz geht immer mit.
+ */
+export function pfandRateSetup(input: {
+  capable: boolean;
+  organization: LegacyTaxRateOrg | null | undefined;
+  vatExempt: boolean;
+  apiRates: TaxRateOption[] | undefined;
+  storedRate: number | null;
+}): PfandRateSetup {
+  const { capable, organization, vatExempt, apiRates, storedRate } = input;
+  if (!capable) {
+    const rates = pfandVatRateOptions(legacyCountry(organization));
+    return {
+      showField: true,
+      editable: !vatExempt,
+      sendRate: true,
+      options: pfandRateOptions(rates, storedRate),
+      defaultRate: defaultPfandVatRate(rates),
+      unavailable: false,
+    };
+  }
+  const editable = pfandQueriesTaxRates(true, organization?.country, vatExempt);
+  return {
+    showField: pfandSendsVatRate(organization?.country),
+    editable,
+    sendRate: editable,
+    options: pfandRateOptions(editable ? (apiRates ?? []) : [], storedRate),
+    defaultRate: editable ? defaultPfandVatRate(apiRates ?? []) : undefined,
+    unavailable: editable && !apiRates,
+  };
+}
+
+/** Wird `GET …/tax-rates` abgefragt? Nur mit der Fähigkeit `tax-rates` und einer Organisation. */
+export function taxRatesQueryEnabled(capable: boolean, organizationId: string | undefined): boolean {
+  return capable && !!organizationId;
 }

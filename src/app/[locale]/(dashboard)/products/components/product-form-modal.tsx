@@ -89,11 +89,12 @@ export function ProductFormModal({ isOpen, eventId, product, onClose }: ProductF
 
   /* Welche Steuersätze zur Auswahl stehen, hängt an der Organisation:
      ein steuerbefreiter Verein bekommt nur 0 %. */
-  const { data: apiTaxRates, isError: taxRatesError } = useTaxRates(organizationId || undefined);
+  const { data: apiTaxRates, isError: taxRatesError, legacy } = useTaxRates(organizationId || undefined);
   // Ohne Sätze würde ein neues Produkt mit 0 % gespeichert: Speichern sperren (Laden und Fehler).
-  const taxRatesUnavailable = !apiTaxRates;
+  // Ältere API (feste Liste): nichts zu laden, Vorgabe 0 % wie bisher.
+  const taxRatesUnavailable = !legacy && !apiTaxRates;
   const taxRates = useMemo(() => productRateOptions(apiTaxRates ?? []), [apiTaxRates]);
-  const defaultTaxRate = defaultProductTaxRate(currentOrganization?.organization?.country, taxRates);
+  const defaultTaxRate = legacy ? 0 : defaultProductTaxRate(currentOrganization?.organization?.country, taxRates);
   const taxExempt = taxRates.length === 1 && taxRates[0].rate === 0;
   const { data: pfandTypes } = usePfandTypes(organizationId || undefined);
 

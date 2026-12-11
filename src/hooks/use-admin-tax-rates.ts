@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { adminApi } from '@/lib/api-client';
-import type { CloseTaxRateBody, CreateTaxRateBody } from '@/lib/admin-tax-rates';
+import { adminTaxRatesUnsupported, type CloseTaxRateBody, type CreateTaxRateBody } from '@/lib/admin-tax-rates';
 
 const KEY = ['admin', 'tax-rates'] as const;
 
@@ -10,6 +10,8 @@ export function useAdminTaxRates() {
   return useQuery({
     queryKey: KEY,
     queryFn: async () => (await adminApi.listTaxRates()).data,
+    // Ältere API (404): kein erneuter Versuch, die Seite zeigt einen Hinweis.
+    retry: (failureCount, error) => !adminTaxRatesUnsupported(error) && failureCount < 3,
   });
 }
 
