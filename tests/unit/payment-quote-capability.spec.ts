@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  chargeTargetIds,
   createAndPayFields,
   discountLimit,
   discountReachesOpenOrders,
@@ -170,6 +171,50 @@ test.describe('batch payment body', () => {
       expectedTotal: 12.35,
       amountReceived: 20,
     });
+  });
+});
+
+test.describe('open orders sheet: retry of a charge', () => {
+  // Wie das Blatt „Offene Bestellungen“ die Sammelzahlung baut.
+  const sheetBody = (result: PayResult, selectedIds: string[], serverQuote: boolean) => ({
+    orderIds: chargeTargetIds(result, selectedIds),
+    ...batchPaymentFields(result, { serverQuote }),
+  });
+
+  test('with the capability "Erneut speichern" books the charged orders, not the (now empty) selection', async () => {
+    const charged = prepareCharge(
+      { method: 'sumup', tip: 0, transactionId: 'TX-9' },
+      { serverQuote: true, due: 14.7, orderIds: ['o-1', 'o-2'], pendingRequestId: null },
+      () => 'req-9',
+    );
+    // gebucht, Antwort verloren: nach dem Neuladen fehlen beide in der Auswahl
+    const { calls, restore } = mockFetch();
+    try {
+      await deviceTablesApi.payBatch(sheetBody(charged, [], true));
+    } finally {
+      restore();
+    }
+    expect(bodyOf(calls[0])).toEqual({
+      orderIds: ['o-1', 'o-2'],
+      paymentMethod: 'sumup_terminal',
+      requestId: 'req-9',
+      expectedTotal: 14.7,
+      providerTransactionId: 'TX-9',
+    });
+  });
+
+  test('without the capability the body is the previous one: the selected orders', async () => {
+    const result = prepareCharge(
+      { method: 'cash', tip: 0, amountReceived: 20 },
+      { serverQuote: false, due: 14.7, orderIds: ['o-1', 'o-2'], pendingRequestId: null },
+    );
+    const { calls, restore } = mockFetch();
+    try {
+      await deviceTablesApi.payBatch(sheetBody(result, ['o-1', 'o-2'], false));
+    } finally {
+      restore();
+    }
+    expect(bodyOf(calls[0])).toEqual({ orderIds: ['o-1', 'o-2'], paymentMethod: 'cash', amountReceived: 20 });
   });
 });
 

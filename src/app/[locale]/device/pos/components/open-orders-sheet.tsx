@@ -12,7 +12,9 @@ import { canCompleteOrder, itemsInProduction } from '@/lib/operating-mode';
 import { testCheckout, type PosCardMode } from '@/utils/pos-card-mode';
 import { errorReason } from '../hooks/use-pos-checkout';
 import { useOpenOrders } from '../hooks/use-open-orders';
+import { chargeTargetIds } from '../utils/checkout-money';
 import { remainingOf } from '../utils/tables';
+import type { Order } from '@/types/order';
 import type { DoneInfo } from './done-sheet';
 import { reportTse } from '../hooks/use-pos-tse';
 import type { TseReceiptView } from '@/types/tse';
@@ -170,7 +172,12 @@ export function OpenOrdersSheet({
   }
 
   const pay = async (result: PayResult) => {
-    const paidIds = selected.map((o) => o.id);
+    // „Erneut speichern“ bucht die Bestellungen der Belastung (am Ergebnis
+    // gespeichert), nicht die aktuelle Auswahl: nach einer gebuchten Karte ohne
+    // Antwort sehen sie lokal bezahlt aus und fehlen in der Auswahl.
+    const paidIds = chargeTargetIds(result, selected.map((o) => o.id));
+    const charged = result.payableDue ?? total;
+    let bookedOrders: Order[] = [];
     let tse: TseReceiptView[] = [];
     try {
       // Alles oder nichts: eine Sammelzahlung statt einer Schleife je Bestellung.
@@ -179,6 +186,7 @@ export function OpenOrdersSheet({
         ...batchPaymentFields(result, { serverQuote }),
       });
       tse = reportTse((batch.data?.payments ?? []).map((p) => p.tse));
+      bookedOrders = batch.data?.orders ?? [];
     } catch (error) {
       toast(errorReason(error) === 'ORDER_ALREADY_PAID' ? tTables('alreadyPaidOrders') : apiErrorMessage(error), 'danger');
       invalidate();
@@ -187,15 +195,18 @@ export function OpenOrdersSheet({
     invalidate();
     setPaying(false);
     onClose();
+    // Positionen der gebuchten Bestellungen: lokal, sonst (Wiederholung) aus der Antwort.
+    const local = selected.filter((o) => paidIds.includes(o.id));
+    const paidOrders = local.length === paidIds.length || bookedOrders.length === 0 ? local : bookedOrders;
     onPaid({
       orderIds: paidIds,
-      orderNumber: selected.length === 1 ? selected[0].orderNumber : null,
-      amount: total,
+      orderNumber: paidOrders.length === 1 ? paidOrders[0].orderNumber : null,
+      amount: charged,
       method: result.method,
-      change: cashChangeOf(result, total),
+      change: cashChangeOf(result, charged),
       tokenValue: result.tokenValue,
       tip: result.tip,
-      lines: selected.flatMap((order) =>
+      lines: paidOrders.flatMap((order) =>
         (order.items ?? [])
           .filter((item) => item.status !== 'cancelled')
           .map((item) => ({
@@ -305,6 +316,7 @@ export function OpenOrdersSheet({
         onPay={pay}
         disabled={disabled}
         testMode={testCheckout(selected, testMode)}
+        chargeOrderIds={selected.map((o) => o.id)}
       />
     </>
   );
